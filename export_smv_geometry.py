@@ -19,9 +19,7 @@
 Export a Smokeview geometry file (.smv)
 """
 
-import inkex
-from inkex import ShapeElement
-from export_cfast_geometry import CfastFace, CfastProcessing, CfastComparament, CfastPoint
+from export_cfast_geometry import CfastFace, CfastPoint, GeometryOutput
 
 LR = '\n'
 
@@ -56,7 +54,7 @@ class SmvFile():
             from_idx:int = from_obj[0]
             to_idx:int   = 0
             if len(wv_cidx) == 1:
-                to_idx = len(comps_dict)
+                to_idx = len(comps_dict) + 1  # OUTSIDE следует за последним помещением
             else:
                 to_idx = comps_dict[wv_cidx[1]][0]
 
@@ -86,11 +84,9 @@ class SmvFile():
 
         return content
 
-class ExportCfastGeometry(inkex.OutputExtension):
-    select_all = (ShapeElement,)
-
+class ExportSmvGeometry(GeometryOutput):
     def save(self, stream):
-        comps, w_vents = CfastProcessing().mapping(self.svg.selection.filter(ShapeElement).values())
+        comps, w_vents = self.geometry
 
         smv_content = SmvFile(comps, w_vents, self).to_string()
         stream.write("{}\n".format(smv_content).encode('utf-8'))
@@ -104,4 +100,4 @@ class ExportCfastGeometry(inkex.OutputExtension):
     
 
 if __name__ == '__main__':
-    ExportCfastGeometry().run()
+    ExportSmvGeometry().run()

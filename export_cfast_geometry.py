@@ -40,21 +40,6 @@ class CfastPoint:
     def __str__(self):
         return '({},{},{})'.format(round(self.x, 2), round(self.y, 2), round(self.z, 2))
 
-class CfastPolygon(list):
-    def __init__(self, *args, **kwargs):
-        super(CfastPolygon, self).__init__(args)
-    
-class Segment:
-    HORISONTAL = 0
-    VERTICAL = 1
-
-    def __init__(self, p1:CfastPoint, p2:CfastPoint):
-        self.p1 = p1
-        self.p2 = p2
-    
-    def __str__(self):
-        return '[{},{}]'.format(self.p1, self.p2)
-
 class CfastScale:
     def __init__(self, k_height:float, k_width:float):
         self.k_height = k_height
@@ -150,46 +135,28 @@ class CfastRectangle():
         
         self.width  = scale.convert_width(rect.width)
         self.height = scale.convert_depth(rect.height)
-        
-        self.init_points_and_segments()
 
     def set_offset(self, dx:float, dy:float):
         self.x0 = round(self.x0 + dx, 4)
         self.y0 = round(self.y0 + dy, 4)
-        self.init_points_and_segments()
 
-    def init_points_and_segments(self):
-        x1 = self.x0 + self.width
-        y1 = self.y0 + self.height
-        
-        self.p0 = CfastPoint(self.x0, self.y0, self.z0)
-        self.p1 = CfastPoint(x1, self.y0, self.z0)
-        self.p2 = CfastPoint(x1, y1, self.z0)
-        self.p3 = CfastPoint(self.x0, y1, self.z0)
-    
-        self.front = Segment(self.p3, self.p0)
-        self.left  = Segment(self.p0, self.p1)
-        self.rear  = Segment(self.p1, self.p2)
-        self.right = Segment(self.p2, self.p3)
+    def bounds(self):
+        # Убираем погрешность сложения на общей границе после привязки этажей.
+        return self.x0, self.y0, round(self.x0 + self.width, 4), round(self.y0 + self.height, 4)
 
-    def get_polygon(self) -> CfastPolygon:
-        return CfastPolygon(self.p0, self.p1, self.p2, self.p3)
+
+def object_order(identifier):
+    # Сохраняем порядок rect1, rect2, rect10 и допускаем именованные объекты.
+    suffix = identifier[4:].replace('-', '')
+    if identifier.startswith('rect') and suffix.isdecimal():
+        return (0, int(suffix))
     
-    def get_segments(self):
-        return (self.left, self.rear, self.right, self.front)
+    return (1, identifier)
+
 
 class CfastProcessing:
 
-    def mapping(self, elements, inkex=None) -> None:
-        def is_visible(elem:ShapeElement) -> bool:
-            style:list = elem.get('style').split(';')
-            for style_attr in style:
-                s = style_attr.split(':')
-                if s[0] == 'stroke' and s[1] == 'none':
-                    return False
-            else:
-                return True
-
+    def mapping(self, elements):
         comps_raw = {}
         wallvents_raw = {}
         spots = {}
@@ -207,14 +174,12 @@ class CfastProcessing:
                     if link_id is not None:
                         levels_links[origin_z] = link_id.split(',')
                     num_of_levels += 1
-            elif isinstance(elem, Rectangle) and is_visible(elem):
-                raw_rect = CfastRectangle(elem, origin_z, scale)
-                parent_name = elem.getparent().label.lower()
-                eid = elem.get_id()
+            elif isinstance(elem, Rectangle):
+                parent_name = (elem.getparent().label or '').lower()
                 if 'room' in parent_name:
-                    comps_raw[eid] = raw_rect
+                    comps_raw[elem.get_id()] = CfastRectangle(elem, origin_z, scale)
                 elif 'door' in parent_name:
-                    wallvents_raw[eid] = raw_rect
+                    wallvents_raw[elem.get_id()] = CfastRectangle(elem, origin_z, scale)
             elif isinstance(elem, Circle) or isinstance(elem, Ellipse):
                 spots[elem.get_id()] = {'x':scale.convert_width(elem.center[0]),
                                         'y':-scale.convert_depth(elem.center[1])}
@@ -234,175 +199,88 @@ class CfastProcessing:
                     comp_rect.set_offset(d_x, d_y)
 
 
-        comparaments = {}
-        wallvents = {}
-        for comp_rect_id in comps_raw: # Обход по всем прямоугольникам типа Помещение
-            comp_rect:CfastRectangle = comps_raw.get(comp_rect_id)
-            comparaments[comp_rect_id] = CfastComparament(id=comp_rect_id, \
-                                                        depth=comp_rect.height, height=DEFAULT_HEIGHT_LEVEL, width=comp_rect.width, \
-                                                        origin=comp_rect.p0)
-            for vent_rect_id in wallvents_raw: # Обход каждого прямоугольника типа Дверь
-                wallvent_rect:CfastRectangle = wallvents_raw.get(vent_rect_id)
-                # Если дверь и помещение на разных уровнях, то их отношение не рассматривается
-                if comp_rect.p0.z != wallvent_rect.p0.z: continue
-                
-                for wallvent_point in wallvent_rect.get_polygon(): # Обход каждой точки двери
-                    # Далее ищем какая дверь, какие помещения соединяет
-                    # Заодно формируем информацию по двери
-                    if self.point_in_ractangle(wallvent_point, comp_rect.get_polygon()):
-                        if vent_rect_id not in wallvents:
-                            wallvents[vent_rect_id] = CfastWallVent(vent_rect_id, [comp_rect_id], 0.0, 1.0)
-                        else:
-                            wallvent:CfastWallVent = wallvents.get(vent_rect_id)
-                            if comp_rect_id not in wallvent.comp_ids:
-                                wallvent.comp_ids.append(comp_rect_id)
-                            wallvent.comp_ids.sort(key = lambda id: int(id[4:]) if '-' not in id else int(id[4:].replace('-', '')) )
-                            
-                            if wallvent.face is None or len(wallvent.comp_ids) == 2:
-                                wallvent_additional = self.process_wallvent(wallvents_raw.get(vent_rect_id), comps_raw.get(wallvent.comp_ids[0]).get_segments())
-                                wallvent.face = wallvent_additional['face']
-                                wallvent.width = wallvent_additional['width']
-                                wallvent.offset = wallvent_additional['offset']
+        # Порядок помещений в COMP и у каждой пары COMP_IDS должен совпадать.
+        rooms = sorted(comps_raw.items(), key=lambda item: (item[1].z0, object_order(item[0])))
+        comps = [
+            CfastComparament(cid, room.height, room.width, DEFAULT_HEIGHT_LEVEL, CfastPoint(room.x0, room.y0, room.z0))
+            for cid, room in rooms
+        ]
+        vents = [
+            self.process_wallvent(vid, wallvents_raw[vid], rooms)
+            for vid in sorted(wallvents_raw, key=object_order)
+        ]
         
-        # Сортировка элементов по возрастанию индекса
-        # Без сортировкаи  CFAST говорит об ошибке, потому что, например, 
-        # дверь может соединять только помещение с меньшим индесом с помещеним с большим индексом,
-        # а за индекс принимается номер элемента в списке, а не id
-        # Сортировка выполняется по каждому этажу
-        item_id:int = lambda item: (item.origin[2] if hasattr(item, 'origin') else 0,
-                                    int(item.id[4:]) if '-' not in item.id else int(item.id[4:].replace('-', '')))
+        return comps, vents
 
-        comps   = sorted(list(comparaments.values()), key=item_id)
-        w_vents = sorted(list(wallvents.values()),    key=item_id)
+    @staticmethod
+    def process_wallvent(vid, vent, rooms):
+        def invalid(reason):
+            raise inkex.AbortExtension(f"Проём {vid}: {reason}.")
 
-        return comps, w_vents
+        x0, y0, x1, y1 = vent.bounds()
+        if x0 >= x1 or y0 >= y1:
+            invalid("нулевой размер проёма")
 
-    '''
-    Проверка вхождения точки в прямоугольник
+        # Считаем пересечения по площади. Узкое третье помещение может
+        # пересекать проём, даже если в нём нет ни одного угла проёма.
+        hits = []
+        for cid, room in rooms:
+            if room.z0 != vent.z0:
+                continue
+            left, bottom, right, top = room.bounds()
+            if x0 < right and x1 > left and y0 < top and y1 > bottom:
+                hits.append((cid, room))
 
-    Для этого произвоится треангуляция прямоугольника. В данном случае треангуляция осуществляется вручную,
-    потому что нам известно, что каждое помещение представляет прямоугольником.
-    После получения треугольников поподает ли точка в треугольник, для чего выполняется проверка 
-    с какой стороны от стороны треугольника находится точка.
-    '''
-    def point_in_ractangle(self, point:CfastPoint, polygon:CfastPolygon) -> bool:
-        triangles = ((polygon[0], polygon[1], polygon[2]), (polygon[2], polygon[3], polygon[0]))
+        if not hits:
+            invalid("находится вне помещений и не пересекает стену")
+        if len(hits) > 2:
+            invalid(f"неоднозначное пересечение с помещениями ({len(hits)}): " + ", ".join(cid for cid, _ in hits))
 
-        '''
-        Проверка с какой стороны находится точка
-        '''
-        def where_point(a:CfastPoint, b:CfastPoint, p:CfastPoint) -> int:
-            s = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
-            if s > 0: return 1        # Точка слева от вектора AB
-            elif s < 0: return -1     # Точка справа от вектора AB
-            else: return 0            # Точка на векторе, прямо по вектору или сзади вектора
+        def crossing(cid, room):
+            left, bottom, right, top = room.bounds()
+            # Два соседних угла внутри, два за одной стеной. Смещение
+            # отсчитывается от начала стены при обходе против часовой стрелки.
+            if left <= x0 and x1 <= right:
+                if y0 < bottom < y1 < top:
+                    return CfastFace.FRONT, x0 - left, vent.width
+                if bottom < y0 < top < y1:
+                    return CfastFace.REAR, right - x1, vent.width
+            if bottom <= y0 and y1 <= top:
+                if x0 < left < x1 < right:
+                    return CfastFace.LEFT, top - y1, vent.height
+                if left < x0 < right < x1:
+                    return CfastFace.RIGHT, y0 - bottom, vent.height
+            if left <= x0 and x1 <= right and bottom <= y0 and y1 <= top:
+                invalid(f"целиком внутри помещения {cid}, не пересекает стену")
+            invalid(f"должен пересекать ровно одну стену помещения {cid}")
 
-        '''
-        Проверка попадания точки в треугольник
-        '''
-        def is_point_in_triangle(triangle:tuple, p:CfastPoint) -> bool:
-            q1 = where_point(triangle[0], triangle[1], p)
-            q2 = where_point(triangle[1], triangle[2], p)
-            q3 = where_point(triangle[2], triangle[0], p)
-            return q1 >= 0 and q2 >= 0 and q3 >= 0
-        
-        '''
-        Проверяем в какие треугольники попадает точка
-        '''
-        for triangle in triangles:
-            if is_point_in_triangle(triangle, point):
-                break
-        else: # В это условие попадаем, если прошли цикл
-            return False
-        
-        return True
+        face, offset, width = crossing(*hits[0])
+        if len(hits) == 2:
+            other_face, _, _ = crossing(*hits[1])
+            if {face, other_face} not in ({CfastFace.FRONT, CfastFace.REAR},
+                                         {CfastFace.LEFT, CfastFace.RIGHT}):
+                invalid("помещения должны находиться по разные стороны проёма")
+            l1, b1, r1, t1 = hits[0][1].bounds()
+            l2, b2, r2, t2 = hits[1][1].bounds()
+            if max(l1, l2) < min(r1, r2) and max(b1, b2) < min(t1, t2):
+                invalid("помещения перекрываются в области проёма")
 
-    '''
-    Проверка на пересечение двух линий
-    '''
-    def intersect(self, l1:Segment, l2:Segment) -> bool:
-        def area(a:CfastPoint, b:CfastPoint, c:CfastPoint) -> float:
-            return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
-        
-        def swap(x:float, y:float) -> float:
-            return y, x
+        result = CfastWallVent(vid, [cid for cid, _ in hits], round(offset, 3), width)
+        result.face = face
+        return result
 
-        def intersect_1(a:float, b:float, c:float, d:float) -> bool:
-            if a > b: a, b = swap(a, b)
-            if c > d: c, d = swap(c, d)
-            return max(a, c) <= min(b, d)
 
-        return intersect_1(l1.p1.x, l1.p2.x, l2.p1.x, l2.p2.x) \
-           and intersect_1(l1.p1.y, l1.p2.y, l2.p1.y, l2.p2.y) \
-           and area(l1.p1, l1.p2, l2.p1) * area(l1.p1, l1.p2, l2.p2) <= 0 \
-           and area(l2.p1, l2.p2, l1.p1) * area(l2.p1, l2.p2, l1.p2) <= 0
-
-    '''
-    Обработка двери
-    1) Определение стороны
-    2) Определение ширины
-    3) Определение смещения
-    '''
-    def process_wallvent(self, wallvent_raw:CfastRectangle, comp_segments:tuple):
-        def get_crosses_segments(ss_wv, ss_comp):
-            '''
-             Для каждой стороны двери определяем с какими сторонами помещения она пересекается
-             
-             s_wv, ss_wv[(i+2)%4] - грани двери, которые пересекаются с граню помещения \n
-             s_c - грань помещения
-            '''
-            b:bool = False
-            for i, s_wv in enumerate(ss_wv):
-                for s_c in ss_comp:
-                    b = self.intersect(s_wv, s_c)
-                    if b: break
-                if b: break
-            return s_wv, ss_wv[(i+2)%4], s_c
-        
-        def get_orientation_segment(segment:Segment) -> int:
-            if segment.p1.x == segment.p2.x:
-                return Segment.VERTICAL
-            elif segment.p1.y == segment.p2.y:
-                return Segment.HORISONTAL
-        
-        s1, s2, s3 = get_crosses_segments(wallvent_raw.get_segments(), comp_segments)
-        wallvent_orientation = Segment.VERTICAL \
-                                    if get_orientation_segment(s1) == Segment.HORISONTAL \
-                                    else Segment.HORISONTAL
-        wallvent_width:float = wallvent_raw.width if wallvent_orientation == Segment.HORISONTAL else wallvent_raw.height
-      
-        comp_faces = [CfastFace.FRONT, CfastFace.RIGHT, CfastFace.REAR, CfastFace.LEFT]
-        
-        comp_p0:CfastPoint = None
-        vent_p0:CfastPoint = None
-        vent_offset:float = None
-        face_id:int = comp_segments.index(s3)
-        face:CfastFace = comp_faces[face_id]
-        comp_segment_orientation:int = get_orientation_segment(s3)
-        if comp_segment_orientation == Segment.HORISONTAL:
-            if face == CfastFace.FRONT:
-                comp_p0 = s3.p1 if s3.p1.x < s3.p2.x else s3.p2
-                vent_p0 = s1.p1 if s1.p1.x < s2.p1.x else s2.p1
-            elif face == CfastFace.REAR:
-                comp_p0 = s3.p1 if s3.p1.x > s3.p2.x else s3.p2
-                vent_p0 = s1.p1 if s1.p1.x > s2.p1.x else s2.p1
-            vent_offset = abs(comp_p0.x - vent_p0.x)
-        elif comp_segment_orientation == Segment.VERTICAL:
-            if face == CfastFace.LEFT:
-                comp_p0 = s3.p1 if s3.p1.y > s3.p2.y else s3.p2
-                vent_p0 = s1.p1 if s1.p1.y > s2.p1.y else s2.p1
-            elif face == CfastFace.RIGHT:
-                comp_p0 = s3.p1 if s3.p1.y < s3.p2.y else s3.p2
-                vent_p0 = s1.p1 if s1.p1.y < s2.p1.y else s2.p1
-            vent_offset = abs(comp_p0.y - vent_p0.y)
-        
-        return {'face':face, 'width':round(wallvent_width, 3), 'offset':round(vent_offset, 3)}
-
-class ExportCfastGeometry(inkex.OutputExtension):
+class GeometryOutput(inkex.OutputExtension):
     select_all = (ShapeElement,)
 
+    def effect(self):
+        # inkex открывает выходной файл после effect(), до вызова save().
+        self.geometry = CfastProcessing().mapping(self.svg.selection.filter(ShapeElement).values())
+
+
+class ExportCfastGeometry(GeometryOutput):
     def save(self, stream):
-        comps, w_vents = CfastProcessing().mapping(self.svg.selection.filter(ShapeElement).values(), self)
+        comps, w_vents = self.geometry
         cfast_content = CfastFile(comps, w_vents).to_string()
         stream.write("{}\n".format(cfast_content).encode('utf-8'))
 
