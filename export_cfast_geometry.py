@@ -20,10 +20,11 @@ Export a cfast geometry file (.in)
 """
 
 import inkex
-from inkex import ShapeElement, Layer, Rectangle, Circle, Ellipse
+from inkex import ShapeElement, Rectangle, Circle, Ellipse
+
+from cfast_properties import Properties, collect_levels, level_of, object_kind
 
 LR = '\n'
-DEFAULT_HEIGHT_LEVEL = 3.0
 
 class CfastFace:
     REAR  = 'REAR'
@@ -103,13 +104,13 @@ class CfastComparament():
 class CfastWallVent():
     OUTSIDE = 'OUTSIDE'
 
-    def __init__(self, id:str, comp_ids:list, offset:float, width:float, top=float(2), bottom=float(0)):
+    def __init__(self, id:str, comp_ids:list, offset:float, width:float, height:float, bottom:float):
         self.type = 'WALL'
         self.id:str = id
         self.comp_ids:list = comp_ids
         self.offset = offset
         self.width = width
-        self.top = top
+        self.height = height
         self.bottom = bottom
         self.face = None
     
@@ -122,19 +123,24 @@ class CfastWallVent():
 
         return '&VENT TYPE = \'{wall_type}\' ID = \'{id}\'\n'.format(wall_type=self.type, id=self.id) + \
                '      COMP_IDS = {comp_ids}\n'.format(comp_ids=comp_ids) + \
-               '      BOTTOM = {bottom} HEIGHT = {height} WIDTH = {width}\n'.format(bottom=self.bottom, height=self.top, width=self.width) + \
+               '      BOTTOM = {bottom} HEIGHT = {height} WIDTH = {width}\n'.format(bottom=self.bottom, height=self.height, width=self.width) + \
                '      FACE = \'{face}\' OFFSET = {offset} /'.format(face=self.face, offset=self.offset)
 
-class CfastRectangle():
-    def __init__(self, rect:Rectangle, z:float, scale:CfastScale):
-        self.rect:Rectangle = rect
-        self.scale = scale
-        self.x0 = self.scale.convert_width(rect.left)
-        self.y0 = (-1)*self.scale.convert_depth(rect.bottom)
-        self.z0 = z
-        
-        self.width  = scale.convert_width(rect.width)
-        self.height = scale.convert_depth(rect.height)
+class CfastRectangle:
+    def __init__(self, rect: Rectangle, level: Properties, scale: CfastScale, kind: str):
+        self.level = level
+        self.x0 = scale.convert_width(rect.left)
+        self.y0 = -scale.convert_depth(rect.bottom)
+        self.z0, _ = level.resolve("elevation")
+        self.width = scale.convert_width(rect.width)
+        self.depth = scale.convert_depth(rect.height)
+
+        properties = Properties(rect, kind, level)
+        if kind == "room":
+            self.height, _ = properties.resolve("room_height")
+        elif kind == "door":
+            self.height, _ = properties.resolve("door_height")
+            self.bottom, _ = properties.resolve("door_bottom")
 
     def set_offset(self, dx:float, dy:float):
         self.x0 = round(self.x0 + dx, 4)
@@ -142,7 +148,7 @@ class CfastRectangle():
 
     def bounds(self):
         # Убираем погрешность сложения на общей границе после привязки этажей.
-        return self.x0, self.y0, round(self.x0 + self.width, 4), round(self.y0 + self.height, 4)
+        return self.x0, self.y0, round(self.x0 + self.width, 4), round(self.y0 + self.depth, 4)
 
 
 def object_order(identifier):
@@ -156,38 +162,45 @@ def object_order(identifier):
 
 class CfastProcessing:
 
-    def mapping(self, elements):
+    def mapping(self, svg):
         comps_raw = {}
         wallvents_raw = {}
         spots = {}
-        scale:CfastScale = None
-        origin_z = 0.0
-        levels_links = {}
-        num_of_levels = 0
-        
-        for elem in elements:
-            if isinstance(elem, Layer):
-                if 'level' in elem.label.lower():
-                    origin_z = DEFAULT_HEIGHT_LEVEL * num_of_levels
-                    scale = CfastScale(float(elem.get('cfast:k_width')), float(elem.get('cfast:k_height')))
-                    link_id = elem.get('cfast:link_id')
-                    if link_id is not None:
-                        levels_links[origin_z] = link_id.split(',')
-                    num_of_levels += 1
-            elif isinstance(elem, Rectangle):
-                parent_name = (elem.getparent().label or '').lower()
-                if 'room' in parent_name:
-                    comps_raw[elem.get_id()] = CfastRectangle(elem, origin_z, scale)
-                elif 'door' in parent_name:
-                    wallvents_raw[elem.get_id()] = CfastRectangle(elem, origin_z, scale)
-            elif isinstance(elem, Circle) or isinstance(elem, Ellipse):
+        building = Properties(svg)
+        building.validate()
+        levels = collect_levels(building)
+        scales = {}
+        for layer, level in levels.items():
+            level.validate()
+            scales[layer] = CfastScale(float(layer.get('cfast:k_width')), float(layer.get('cfast:k_height')))
+
+        for elem in svg.selection.filter(ShapeElement).values():
+            kind = object_kind(elem)
+            is_marker = isinstance(elem, (Circle, Ellipse))
+            if not kind and not is_marker:
+                continue
+            layer = level_of(elem)
+            if layer is None:
+                if kind:
+                    raise inkex.AbortExtension(f"Объект {elem.get_id()}: не найден слой этажа Level.")
+                continue
+            scale = scales[layer]
+            if is_marker:
                 spots[elem.get_id()] = {'x':scale.convert_width(elem.center[0]),
                                         'y':-scale.convert_depth(elem.center[1])}
-        
+                continue
 
-        for z in levels_links:
-            bottom_spot_id:str = levels_links[z][0]
-            top_spot_id:str = levels_links[z][1]
+            rectangle = CfastRectangle(elem, levels[layer], scale, kind)
+            if kind == "room":
+                comps_raw[elem.get_id()] = rectangle
+            elif kind == "door":
+                wallvents_raw[elem.get_id()] = rectangle
+
+        for layer, level in levels.items():
+            link = layer.get('cfast:link_id')
+            if link is None:
+                continue
+            bottom_spot_id, top_spot_id = link.split(',')
             bottom_spot = spots[bottom_spot_id]
             top_spot = spots[top_spot_id]
             d_x:float = bottom_spot['x'] - top_spot['x']
@@ -195,14 +208,14 @@ class CfastProcessing:
             spots[top_spot_id] = {'x': top_spot['x'] + d_x, 'y': top_spot['y'] + d_y}
 
             for comp_rect in list(comps_raw.values()) + list(wallvents_raw.values()):
-                if comp_rect.z0 == z:
+                if comp_rect.level is level:
                     comp_rect.set_offset(d_x, d_y)
 
 
         # Порядок помещений в COMP и у каждой пары COMP_IDS должен совпадать.
         rooms = sorted(comps_raw.items(), key=lambda item: (item[1].z0, object_order(item[0])))
         comps = [
-            CfastComparament(cid, room.height, room.width, DEFAULT_HEIGHT_LEVEL, CfastPoint(room.x0, room.y0, room.z0))
+            CfastComparament(cid, room.depth, room.width, room.height, CfastPoint(room.x0, room.y0, room.z0))
             for cid, room in rooms
         ]
         vents = [
@@ -225,7 +238,7 @@ class CfastProcessing:
         # пересекать проём, даже если в нём нет ни одного угла проёма.
         hits = []
         for cid, room in rooms:
-            if room.z0 != vent.z0:
+            if room.level is not vent.level:
                 continue
             left, bottom, right, top = room.bounds()
             if x0 < right and x1 > left and y0 < top and y1 > bottom:
@@ -247,9 +260,9 @@ class CfastProcessing:
                     return CfastFace.REAR, right - x1, vent.width
             if bottom <= y0 and y1 <= top:
                 if x0 < left < x1 < right:
-                    return CfastFace.LEFT, top - y1, vent.height
+                    return CfastFace.LEFT, top - y1, vent.depth
                 if left < x0 < right < x1:
-                    return CfastFace.RIGHT, y0 - bottom, vent.height
+                    return CfastFace.RIGHT, y0 - bottom, vent.depth
             if left <= x0 and x1 <= right and bottom <= y0 and y1 <= top:
                 invalid(f"целиком внутри помещения {cid}, не пересекает стену")
             invalid(f"должен пересекать ровно одну стену помещения {cid}")
@@ -265,7 +278,11 @@ class CfastProcessing:
             if max(l1, l2) < min(r1, r2) and max(b1, b2) < min(t1, t2):
                 invalid("помещения перекрываются в области проёма")
 
-        result = CfastWallVent(vid, [cid for cid, _ in hits], round(offset, 3), width)
+        for cid, room in hits:
+            if vent.bottom + vent.height > room.height + 1e-9:
+                invalid(f"cfast:bottom + cfast:height превышает высоту помещения {cid} ({room.height} м)")
+
+        result = CfastWallVent(vid, [cid for cid, _ in hits], round(offset, 3), width, vent.height, vent.bottom)
         result.face = face
         return result
 
@@ -275,7 +292,7 @@ class GeometryOutput(inkex.OutputExtension):
 
     def effect(self):
         # inkex открывает выходной файл после effect(), до вызова save().
-        self.geometry = CfastProcessing().mapping(self.svg.selection.filter(ShapeElement).values())
+        self.geometry = CfastProcessing().mapping(self.svg)
 
 
 class ExportCfastGeometry(GeometryOutput):

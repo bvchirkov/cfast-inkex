@@ -61,20 +61,21 @@ class SmvFile():
             comp:CfastComparament = from_obj[1]
             face = wallvent.face
             offset = wallvent.offset
+            top = wallvent.bottom + wallvent.height
             p1:CfastPoint = None
             p2:CfastPoint = None
             if face == CfastFace.FRONT:
                 p1 = CfastPoint(offset,                 0, wallvent.bottom)
-                p2 = CfastPoint(p1.x + wallvent.width,  0, wallvent.top)
+                p2 = CfastPoint(p1.x + wallvent.width,  0, top)
             elif face == CfastFace.REAR:
                 p1 = CfastPoint(comp.width - offset,    comp.depth, wallvent.bottom)
-                p2 = CfastPoint(p1.x - wallvent.width,  p1.y,       wallvent.top)
+                p2 = CfastPoint(p1.x - wallvent.width,  p1.y,       top)
             elif face == CfastFace.LEFT:
                 p1 = CfastPoint(0, comp.depth - offset,     wallvent.bottom)
-                p2 = CfastPoint(0, p1.y - wallvent.width,   wallvent.top)
+                p2 = CfastPoint(0, p1.y - wallvent.width,   top)
             elif face == CfastFace.RIGHT:
                 p1 = CfastPoint(comp.width, offset,                 wallvent.bottom)
-                p2 = CfastPoint(p1.x,       p1.y + wallvent.width,  wallvent.top)
+                p2 = CfastPoint(p1.x,       p1.y + wallvent.width,  top)
 
             content += '  {}  {}  {}  {}  {}  {}  {}  {}'.format(from_idx, to_idx,
                                                                  r(p1.x), r(p2.x), 
