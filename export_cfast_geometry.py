@@ -200,6 +200,7 @@ class CfastProcessing:
             elif kind == "door":
                 wallvents_raw[elem.get_id()] = rectangle
 
+        rectangles = list(comps_raw.values()) + list(wallvents_raw.values())
         for layer, level in levels.items():
             link = layer.get('cfast:link_id')
             if link is None:
@@ -211,10 +212,19 @@ class CfastProcessing:
             d_y:float = bottom_spot['y'] - top_spot['y']
             spots[top_spot_id] = {'x': top_spot['x'] + d_x, 'y': top_spot['y'] + d_y}
 
-            for comp_rect in list(comps_raw.values()) + list(wallvents_raw.values()):
+            for comp_rect in rectangles:
                 if comp_rect.level is level:
                     comp_rect.set_offset(d_x, d_y)
 
+        # Exterior openings can extend beyond the walls. Only rooms define the origin.
+        min_x = min_y = 0.0
+        for room in comps_raw.values():
+            min_x = min(min_x, room.x0)
+            min_y = min(min_y, room.y0)
+
+        if min_x < 0 or min_y < 0:
+            for rectangle in rectangles:
+                rectangle.set_offset(-min_x, -min_y)
 
         # Keep COMP records and each COMP_IDS pair in the same room order.
         rooms = sorted(comps_raw.items(), key=lambda item: (item[1].z0, object_order(item[0])))
