@@ -1,23 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
-  <name>Привязка уровней</name>
+<inkscape-extension translationdomain="cfast-inkex" xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+  <name>Align floors</name>
   <id>ru.rintd.cfast_binding_lavel</id>
-  
+
   <param name="tab" type="notebook">
-    <page name="Opt" gui-text="Привязка">
-      <param name="linking" type="optiongroup" appearance="radio" gui-text="">
-        <option value="link">Привязать</option>
-        <option value="unlink">Отвязать</option>
-    </param>
+    <page name="Opt" gui-text="Alignment">
+      <param name="linking" type="optiongroup" appearance="radio" gui-text="Action">
+        <option value="link">Link</option>
+        <option value="unlink">Unlink</option>
+      </param>
     </page>
     <page name="Help" gui-text="Help">
-      <label xml:space="preserve">
-Тут будет справка по использованию плагина
-      </label>
-     </page>
-   </param>
+      <label>Select the marker on the reference floor first, then the matching marker on the floor to align. Use circles or ellipses.</label>
+    </page>
+  </param>
 
   <effect>
+    <object-type>all</object-type>
     <effects-menu>
       <submenu name="CFAST"/>
     </effects-menu>

@@ -1,21 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
-  <name>Привязка геометрии</name>
+<inkscape-extension translationdomain="cfast-inkex" xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+  <name>Calibrate geometry</name>
   <id>ru.rintd.cfast_manager</id>
-  
+
   <param name="tab" type="notebook">
-    <page name="Opt" gui-text="Привязка">
-      <param name="width" type="float" precision="3" min="0" max="9999" gui-text="Ширина:">0.000</param>
-      <param name="depth" type="float" precision="3" min="0" max="9999" gui-text="Глубина:">0.000</param>
+    <page name="Opt" gui-text="Calibration">
+      <param name="width" type="float" precision="3" min="0" max="9999" gui-text="Width (m)" gui-description="Real width along the X axis">0.000</param>
+      <param name="depth" type="float" precision="3" min="0" max="9999" gui-text="Depth (m)" gui-description="Real depth along the Y axis">0.000</param>
     </page>
     <page name="Help" gui-text="Help">
-      <label xml:space="preserve">
-Тут будет справка по использованию плагина
-      </label>
-     </page>
-   </param>
+      <label>Select a rectangle on the floor plan and enter its actual width and depth in metres. Calibrate each floor separately.</label>
+    </page>
+  </param>
 
   <effect>
+    <object-type>all</object-type>
     <effects-menu>
       <submenu name="CFAST"/>
     </effects-menu>

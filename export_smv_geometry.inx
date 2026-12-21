@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
-    <name>Export as Smokeview file</name>
+<inkscape-extension translationdomain="cfast-inkex" xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+    <name>Export as Smokeview geometry</name>
     <id>ru.rintd.export_smv_geometry</id>
     <output>
         <extension>.smv</extension>
         <mimetype>text/plain</mimetype>
-        <filetypename>Smokeview Zone Modeling Keywords (*.smv)</filetypename>
-        <!-- <filetypetooltip>Exports the poligons of this document as CFAST geometry</filetypetooltip> -->
+        <filetypename>Smokeview geometry (*.smv)</filetypename>
+        <filetypetooltip>Export rooms and openings for Smokeview</filetypetooltip>
     </output>
     <script>
         <command location="inx" interpreter="python">export_smv_geometry.py</command>

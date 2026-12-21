@@ -17,6 +17,7 @@
 
 import inkex
 
+from cfast_i18n import _
 from cfast_properties import level_of, rectangle_bounds
 
 class CfastBindingGeom(inkex.EffectExtension):
@@ -31,7 +32,7 @@ class CfastBindingGeom(inkex.EffectExtension):
         selected_elem = self.svg.selection.filter(inkex.Rectangle).first()
         level_parent = level_of(selected_elem)
         if level_parent is None:
-            raise inkex.AbortExtension("Для привязки масштаба выберите прямоугольник на этаже Level.")
+            raise inkex.AbortExtension(_("Select a rectangle on a Level layer to calibrate the floor."))
         
         bounds = rectangle_bounds(selected_elem)
         level_parent.set("cfast:k_width", opt.width / bounds.width)

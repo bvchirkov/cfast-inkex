@@ -18,18 +18,15 @@
 import inkex
 from inkex import ShapeElement
 
+from cfast_i18n import _
 from cfast_properties import level_of
 
 LINK = 'link'
 UNLINK = 'unlink'
-'''
-Приявязка уровней
-Первый выделенный - базовый
-Второй выделенный - смещаемый
 
-Запись производится в атрибуты родительского элемента "смещаемого" уровня
-'''
+
 class CfastLinkingLevels(inkex.EffectExtension):
+    """Align the second marker to the first. Store the link on the second marker's floor."""
     def add_arguments(self, pars):
         pars.add_argument("--tab")
         pars.add_argument("--linking", type=str, dest="linking")
@@ -38,6 +35,8 @@ class CfastLinkingLevels(inkex.EffectExtension):
         opt = self.options
 
         selected_elems = list(self.svg.selection.filter(ShapeElement).values())
+        if len(selected_elems) != 2:
+            raise inkex.AbortExtension(_("Select two floor markers."))
         selected_elem_1 = selected_elems[0]
         selected_elem_2 = selected_elems[1]
         attr_name = 'cfast:link_id'
@@ -46,11 +45,13 @@ class CfastLinkingLevels(inkex.EffectExtension):
         if isinstance(selected_elem_1, markers) and isinstance(selected_elem_2, markers):
             level_parent = level_of(selected_elem_2)
             if level_parent is None:
-                raise inkex.AbortExtension("Для привязки уровней выберите ориентир на этаже Level.")
+                raise inkex.AbortExtension(_("Select a marker on a Level layer to align the floors."))
             if opt.linking == LINK:
                 level_parent.set(attr_name, '{},{}'.format(selected_elem_1.get_id(), selected_elem_2.get_id()))
             elif opt.linking == UNLINK:
-                level_parent.pop(attr_name)
+                level_parent.pop(attr_name, None)
+        else:
+            raise inkex.AbortExtension(_("Use circles or ellipses as floor markers."))
 
 if __name__ == '__main__':
     CfastLinkingLevels().run()

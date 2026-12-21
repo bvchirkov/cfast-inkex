@@ -22,6 +22,7 @@ Export a cfast geometry file (.in)
 import inkex
 from inkex import ShapeElement, Rectangle, Circle, Ellipse
 
+from cfast_i18n import _
 from cfast_properties import Properties, collect_levels, level_of, object_kind, rectangle_bounds
 
 LR = '\n'
@@ -149,12 +150,12 @@ class CfastRectangle:
         self.y0 = round(self.y0 + dy, 4)
 
     def bounds(self):
-        # Убираем погрешность сложения на общей границе после привязки этажей.
+        # Round shared boundaries after aligning the floors.
         return self.x0, self.y0, round(self.x0 + self.width, 4), round(self.y0 + self.depth, 4)
 
 
 def object_order(identifier):
-    # Сохраняем порядок rect1, rect2, rect10 и допускаем именованные объекты.
+    # Sort rect1, rect2, rect10 numerically and allow named objects.
     suffix = identifier[4:].replace('-', '')
     if identifier.startswith('rect') and suffix.isdecimal():
         return (0, int(suffix))
@@ -184,7 +185,7 @@ class CfastProcessing:
             layer = level_of(elem)
             if layer is None:
                 if kind:
-                    raise inkex.AbortExtension(f"Объект {elem.get_id()}: не найден слой этажа Level.")
+                    raise inkex.AbortExtension(_("Object {id}: no parent Level layer found.").format(id=elem.get_id()))
                 continue
             scale = scales[layer]
             if is_marker:
@@ -215,7 +216,7 @@ class CfastProcessing:
                     comp_rect.set_offset(d_x, d_y)
 
 
-        # Порядок помещений в COMP и у каждой пары COMP_IDS должен совпадать.
+        # Keep COMP records and each COMP_IDS pair in the same room order.
         rooms = sorted(comps_raw.items(), key=lambda item: (item[1].z0, object_order(item[0])))
         comps = [
             CfastComparament(cid, room.depth, room.width, room.height, CfastPoint(room.x0, room.y0, room.z0))
@@ -230,15 +231,14 @@ class CfastProcessing:
 
     @staticmethod
     def process_wallvent(vid, vent, rooms):
-        def invalid(reason):
-            raise inkex.AbortExtension(f"Проём {vid}: {reason}.")
+        def invalid(message, **values):
+            raise inkex.AbortExtension(message.format(opening=vid, **values))
 
         x0, y0, x1, y1 = vent.bounds()
         if x0 >= x1 or y0 >= y1:
-            invalid("нулевой размер проёма")
+            invalid(_("Opening {opening}: zero width or depth."))
 
-        # Считаем пересечения по площади. Узкое третье помещение может
-        # пересекать проём, даже если в нём нет ни одного угла проёма.
+        # Test area overlap. A narrow third room can cross the opening without containing a corner.
         hits = []
         for cid, room in rooms:
             if room.level is not vent.level:
@@ -248,14 +248,15 @@ class CfastProcessing:
                 hits.append((cid, room))
 
         if not hits:
-            invalid("находится вне помещений и не пересекает стену")
+            invalid(_("Opening {opening}: outside all rooms and does not cross a wall."))
         if len(hits) > 2:
-            invalid(f"неоднозначное пересечение с помещениями ({len(hits)}): " + ", ".join(cid for cid, _ in hits))
+            invalid(_("Opening {opening}: intersects {count} rooms ({rooms})."),
+                    count=len(hits), rooms=", ".join(cid for cid, _ in hits))
 
         def crossing(cid, room):
             left, bottom, right, top = room.bounds()
-            # Два соседних угла внутри, два за одной стеной. Смещение
-            # отсчитывается от начала стены при обходе против часовой стрелки.
+            # Two adjacent corners must lie on each side of one wall.
+            # Measure the offset counterclockwise from the start of that wall.
             if left <= x0 and x1 <= right:
                 if y0 < bottom < y1 < top:
                     return CfastFace.FRONT, x0 - left, vent.width
@@ -267,23 +268,24 @@ class CfastProcessing:
                 if left < x0 < right < x1:
                     return CfastFace.RIGHT, y0 - bottom, vent.depth
             if left <= x0 and x1 <= right and bottom <= y0 and y1 <= top:
-                invalid(f"целиком внутри помещения {cid}, не пересекает стену")
-            invalid(f"должен пересекать ровно одну стену помещения {cid}")
+                invalid(_("Opening {opening}: entirely inside room {room} and does not cross a wall."), room=cid)
+            invalid(_("Opening {opening}: must cross exactly one wall of room {room}."), room=cid)
 
         face, offset, width = crossing(*hits[0])
         if len(hits) == 2:
-            other_face, _, _ = crossing(*hits[1])
+            other_face = crossing(*hits[1])[0]
             if {face, other_face} not in ({CfastFace.FRONT, CfastFace.REAR},
                                          {CfastFace.LEFT, CfastFace.RIGHT}):
-                invalid("помещения должны находиться по разные стороны проёма")
+                invalid(_("Opening {opening}: rooms must be on opposite sides of the opening."))
             l1, b1, r1, t1 = hits[0][1].bounds()
             l2, b2, r2, t2 = hits[1][1].bounds()
             if max(l1, l2) < min(r1, r2) and max(b1, b2) < min(t1, t2):
-                invalid("помещения перекрываются в области проёма")
+                invalid(_("Opening {opening}: rooms overlap at the opening."))
 
         for cid, room in hits:
             if vent.bottom + vent.height > room.height + 1e-9:
-                invalid(f"cfast:bottom + cfast:height превышает высоту помещения {cid} ({room.height} м)")
+                invalid(_("Opening {opening}: cfast:bottom + cfast:height exceeds the height of room {room} ({height} m)."),
+                        room=cid, height=room.height)
 
         result = CfastWallVent(vid, [cid for cid, _ in hits], round(offset, 3), width, vent.height, vent.bottom)
         result.face = face
@@ -294,7 +296,7 @@ class GeometryOutput(inkex.OutputExtension):
     select_all = (ShapeElement,)
 
     def effect(self):
-        # inkex открывает выходной файл после effect(), до вызова save().
+        # inkex opens the output file after effect() and before save().
         self.geometry = CfastProcessing().mapping(self.svg)
 
 
@@ -304,15 +306,15 @@ class ExportCfastGeometry(GeometryOutput):
         cfast_content = CfastFile(comps, w_vents).to_string()
         stream.write("{}\n".format(cfast_content).encode('utf-8'))
 
-        self.msg('Экспорт данных успешно произведен')
+        self.msg(_("Export completed successfully."))
         self.msg('=================================')
-        self.msg('Количество помещений: {}'.format(len(comps)))
-        self.msg('Количество проемов: {}'.format(len(w_vents)))
+        self.msg(_("Rooms: {count}").format(count=len(comps)))
+        self.msg(_("Openings: {count}").format(count=len(w_vents)))
         if len(w_vents) > 100:
             self.msg('---------------------------------')
-            self.msg('Внимание! Ваше здание содержит более 100 помещений.')
-            self.msg('CFAST не работает с таким количеством помещений.')
-            self.msg('Для просмотра здания, сохраните файл в формате \'smv\'')
+            self.msg(_("Warning: the building has more than 100 rooms."))
+            self.msg(_("CFAST does not support this many rooms."))
+            self.msg(_("Save the geometry as a .smv file to view it in Smokeview."))
         self.msg('---------------------------------')
         self.msg(cfast_content)
     
