@@ -1,107 +1,72 @@
 # cfast-inkex
-## I. Расширение редактора векторной графики Inkscape для создания цифровой модели здания в формате программы CFAST
+## I. Inkscape extension for creating building models for CFAST
 
-### Системные требования
-1) Inkscape 1.2 (*[download](https://inkscape.org/release/inkscape-1.2/)*)
-2) CFAST 7.7 (*[download](https://pages.nist.gov/cfast/downloads.html)*)
+### System requirements
+1. Inkscape 1.2 or more (*[download](https://inkscape.org/release/inkscape-1.2/)*)
+2. CFAST 7.7 and Smokeview 6.11 (*[download](https://pages.nist.gov/cfast/downloads.html)*)
 
-### Установка
-1) Скачайте файлы плагина со страницы выпусков ([releases](https://github.com/bvchirkov/cfast-inkex/releases))
-2) Раскапуйте архив и поместите файлы в дирректорию, указанную в `Правка > Параметры > Система: Пользовательские расширения` (Inkscape)
-3) Перезапустите Inkscape
+### Installation
+1. Download the latest version of the extension from the [Releases](https://github.com/bvchirkov/cfast-inkex/releases) page.
+2. Extract the archive into your Inkscape extensions folder. You can find the folder path under `Preferences -> System -> User extensions`.
+3. Restart Inkscape.
 
 ----
 
-## II. Использование
+## II. Using
 
-### Именование слоев
-Ввод осуществляется по этажам. Каждый этаж является группой слоев.
+### Layers naming
+To create your building model, start by creating floors. Each floor consists of a group of layers.
 
 ![](https://raw.githubusercontent.com/bvchirkov/imgs/main/cfast_inkex_layers_tree.png)
 
 ![](https://raw.githubusercontent.com/bvchirkov/imgs/main/cfast_inkex_create_levels.gif)
 
-Имя слоя этажа: `Level*`, где `*` -- номер этажа.
+Each floor must have a name starting with `Level` followed by the floor number. For example, `Level1`, `Level2`, etc.
 
-Внутри слоя этажа может находится сколько угодно слоев, но информация извлекается только со слоев с именами `rooms*` (помещения) и `doors*` (двери).
+Each floor can contain any number of layers, but the extension extracts data only from the rooms* and doors* layers.
 
-### Область ввода
-Все элементы здания должны располагаться выше оси X и правее оси Y, которые установлены на нулевой отметке.
+### Creating model
+You can create rooms and doors in any order. However, doors must be created on doors* layers and rooms on rooms* layers.
 
-![](https://raw.githubusercontent.com/bvchirkov/imgs/main/cfast_inkex_area.png)
+To create rooms and doors use the Rectangle tool. Its settings don't matter. You can use any colour, fill and stroke width.
 
-Установить такие оси возможно с помощью направляющих линий.
-
-![](https://raw.githubusercontent.com/bvchirkov/imgs/main/cfast_inkex_guides2.gif)
-
-### Ввод здания
-Порядок ввода помещений и дверей не регламентируется. 
-Важно соблюдать принадлежность объектов слоям: двери должны быть на слое с дверям, помещения на слое с помещениями.
-
-Ввод осуществляется только инструментом `Прямоугольник`. 
-
-На данный момент тип, толщина и цвет линий не рассматриваются как некоторые свойства вводимых объектов и могут быть выбраны произвольными.
-
-Дверь создается на границе помещений. Для связки двух помещений дверь должна двумя углами находится в одном помещении, а двумя в другом. 
-Для свзяки помещения и "улицы": два угла в помещении, два за его пределами.
+Doors must be placed on room boundaries. See the illustration below for placement rules.
 
 ![](https://raw.githubusercontent.com/bvchirkov/imgs/main/cfast_inkex_doors_position.png)
 
-__Приведет к ошибке__:
-1) пересечение помещений
-2) персечение дверей
-3) пересечение дверью более двух помещений
+### Scale calibration
+To calibrate the scale, select a room whose actual dimensions you know. Go to `Extensions -> CFAST -> Calibrate geometry...` and enter the actual width and depth of the room in meteres.
 
-### Привязка масштаба
-Для привязки масштаба выделите помещение, для которого знате реальный размер. Вызовите инструмент привязки `Расширения > CFAST > Привязка геометрии...`
-и укажите соответсвующие значения в метрах.
+Repeat this procedure for each floor. Each new calibration overrides the previous one.
 
-Данную операцию необходимо выполнить для каждого этажа. Новая приявзка на одном этаже переопределяет предыдущую.
+### Floor alignment
+Use the Align floors tool to link floors and ensure they are correctly aligned in the exported model.
 
-### Смещение этажей
+Select the `rooms*` layer of the reference floor. Draw a circle centred on the alignment point. Repeat this step for each remaining floor, placing the circle at the corresponding point.
 
-Для получения этажей друг над другом, необходимо выполнит операцию `Привязка уровней`. 
+Than
+1. Hold down the Shift key and select both circles, starting with the one on the lower floor.
+2. Use `Extensions -> CFAST -> Align floors...` to link or unlink floors.
 
-Выберите слой `rooms` этажа, который является *ориентиром*. Создайте окружность с центром в точке, к которой будет осуществляться привязка. 
-Повторите это действие для этажа выше, который следут сместить.
+**Notes**
+* The reference floor is always the lower of the two floors.. 
+* Only adjacent floors can be linked.
 
-1) Выделите обе окружности, зажимая клавишу Shift, сперва на нижнем слое (ориентир), затем на верхнем (смещаемый).
-2) Вызовите инструмент `Расширения > CFAST > Привязка уровней...`, выберите действие (*привязать/отвязать*) и нажмите кнопку подтвеждения операции **Применить**.
+### Export 
+Before exporting, make sure you have calibrated the scale for each floor.
 
-**Примечания**
-* Ориентиром всегда является нижний слой.
-* Выделять можно только следующие друг за другом.
+## as CFAST
+`File > Save as... > CFAST geometry (*.in)`
 
-### Экспорт 
-Перед сохранением необходимо убедиться, что выполнена установка масштаба на каждом этаже.
+## as Smokeview
+`File > Save as... > Smokeview Zone Modeling Keywords (*.smv)`
 
-## в формате CFAST
-`Файл > Сохранить как... > CFAST geometry (*.in)` и выберите папку для сохранения.
-
-## в формате Smokeview
-`Файл > Сохранить как... > Smokeview Zone Modeling Keywords (*.smv)` и выберите папку для сохранения.
-
-Этот формат позволяет посмотреть здание в трехмерном виде через программу *Smokeview*.
-
-Данный формат подходит если в здании более 100 помещений.
+- useful for visualization in 3D view;
+- useful for models with over 100 rooms.
 
 ---
 
-## III. Советы
-1) Включите дополнителные прилипания (панель у правого края окна):
-  - прилипать к контурам;
-  - прилипать к пересечениям контуров.
-2) Используйте направляющие как вспомогательные линии.
+## III. Tips
+1. Enable snapping
+2. Use guides
 
----
-
-## IV. ToDo
-
-- [ ] Добавить меню настройки помещений
-- [ ] Добавить меню настройки вертикальных проемов
-- [ ] Добавить возможность установки горизонтальных проемов и меню их настройки
-- [ ] Добавить обработку ограничений по количеству элементов, установленными документацией CFAST.
-- [ ] Добавить автоматическое формирование файлов по N помещений, с возможностью установки N.
-- [ ] Добавить слой датчиков
-- [ ] Добавить возможность установки информационных срезов
-- [ ] Добавить поиск и подсветку ошибок ввода
