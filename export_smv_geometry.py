@@ -19,6 +19,7 @@
 Export a Smokeview geometry file (.smv)
 """
 
+from cfast_i18n import _
 from export_cfast_geometry import CfastFace, CfastPoint, GeometryOutput
 
 LR = '\n'
@@ -54,7 +55,7 @@ class SmvFile():
             from_idx:int = from_obj[0]
             to_idx:int   = 0
             if len(wv_cidx) == 1:
-                to_idx = len(comps_dict) + 1  # OUTSIDE следует за последним помещением
+                to_idx = len(comps_dict) + 1  # OUTSIDE follows the last room.
             else:
                 to_idx = comps_dict[wv_cidx[1]][0]
 
@@ -92,10 +93,10 @@ class ExportSmvGeometry(GeometryOutput):
         smv_content = SmvFile(comps, w_vents, self).to_string()
         stream.write("{}\n".format(smv_content).encode('utf-8'))
 
-        self.msg('Экспорт данных успешно произведен')
+        self.msg(_("Export completed successfully."))
         self.msg('=================================')
-        self.msg('Количество помещений: {}'.format(len(comps)))
-        self.msg('Количество проемов: {}'.format(len(w_vents)))
+        self.msg(_("Rooms: {count}").format(count=len(comps)))
+        self.msg(_("Openings: {count}").format(count=len(w_vents)))
         self.msg('---------------------------------')
         self.msg(smv_content)
     

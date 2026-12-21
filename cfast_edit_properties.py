@@ -6,14 +6,15 @@ import sys
 import inkex
 from lxml import etree
 
+from cfast_i18n import _
 from cfast_properties import Properties, collect_levels, level_of, object_kind
 
 
 LABELS = {
-    "room_height": "Высота помещения",
-    "door_height": "Высота проёма",
-    "door_bottom": "Низ проёма от пола",
-    "elevation": "Отметка пола",
+    "room_height": _("Room height"),
+    "door_height": _("Opening height"),
+    "door_bottom": _("Opening bottom above floor"),
+    "elevation": _("Floor elevation"),
 }
 
 
@@ -36,10 +37,10 @@ def editor_scopes(svg):
     for target in selected:
         kind = object_kind(target)
         if bulk and not kind:
-            raise inkex.AbortExtension(f"Объект {target.get_id()}: выделите только помещения и проёмы.")
+            raise inkex.AbortExtension(_("Object {id}: select only rooms and openings.").format(id=target.get_id()))
         level = levels.get(level_of(target))
         if kind and level is None:
-            raise inkex.AbortExtension(f"Объект {target.get_id()}: не найден слой этажа Level.")
+            raise inkex.AbortExtension(_("Object {id}: no parent Level layer found.").format(id=target.get_id()))
         if not bulk and level is not None:
             scopes.append(level)
         if kind:
@@ -62,12 +63,12 @@ class PropertyField:
             value, source = target.resolve(self.key)
             values.add(value)
             if len(self.targets) > 1 and target.values[self.key] is not None:
-                source = "На объектах"
+                source = _("Set on objects")
             sources.add(source)
-        value_text = "Разные значения"
+        value_text = _("Mixed values")
         if len(values) == 1:
             value_text = str(values.pop())
-        source_text = "Разные источники"
+        source_text = _("Mixed sources")
         if len(sources) == 1:
             source_text = sources.pop()
         return value_text, source_text
@@ -103,7 +104,7 @@ def load_gtk():
         from gi.repository import Gtk
         return Gtk
     except (ImportError, ValueError) as exc:
-        raise inkex.AbortExtension(f"Для диалога свойств нужен GTK 3: {exc}") from exc
+        raise inkex.AbortExtension(_("The properties dialog requires GTK 3: {error}").format(error=exc)) from exc
     finally:
         if skip_override:
             del sys.modules[override]
@@ -116,10 +117,10 @@ def build_pages(Gtk, tabs, scopes, bulk):
         pages.setdefault(scope.kind, []).append(scope)
 
     if bulk:
-        titles = {"room": "Помещения", "door": "Проёмы"}
-        headers = ("Свойство", "Итог, м", "Источник", "Задать, м")
+        titles = {"room": _("Rooms"), "door": _("Openings")}
+        headers = (_("Property"), _("Effective value (m)"), _("Source"), _("Set value (m)"))
     else:
-        headers = ("Свойство", "Значение, м", "Источник")
+        headers = (_("Property"), _("Value (m)"), _("Source"))
 
     rows = []
     for kind, targets in pages.items():
@@ -137,7 +138,7 @@ def build_pages(Gtk, tabs, scopes, bulk):
             label = Gtk.Label(label=LABELS[key], xalign=0)
             entry = Gtk.Entry(width_chars=10, activates_default=True)
             source = Gtk.Label(xalign=0)
-            reset = Gtk.Button(label="Сбросить")
+            reset = Gtk.Button(label=_("Reset"))
             if bulk:
                 current = Gtk.Label(xalign=0)
                 widgets = (label, current, source, entry, reset)
@@ -154,9 +155,9 @@ def build_pages(Gtk, tabs, scopes, bulk):
 
 def edit_properties(scopes, bulk):
     Gtk = load_gtk()
-    dialog = Gtk.Dialog(title="Свойства CFAST", modal=True, resizable=False)
-    dialog.add_button("Отмена", Gtk.ResponseType.CANCEL)
-    apply_button = dialog.add_button("Применить", Gtk.ResponseType.OK)
+    dialog = Gtk.Dialog(title=_("CFAST properties"), modal=True, resizable=False)
+    dialog.add_button(_("Cancel"), Gtk.ResponseType.CANCEL)
+    apply_button = dialog.add_button(_("Apply"), Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.OK)
     content = dialog.get_content_area()
     content.set_border_width(12)
@@ -167,9 +168,9 @@ def edit_properties(scopes, bulk):
     content.add(status)
     rows = build_pages(Gtk, tabs, scopes, bulk)
     if bulk:
-        hint = "Пустое поле оставляет исходные значения. «Сбросить» возвращает наследование для каждого объекта."
+        hint = _("Leave the field blank to keep the original values. Reset restores inheritance for each object.")
     else:
-        hint = "Пустое поле наследует значение. «Сбросить» удаляет только своё значение."
+        hint = _("A blank field inherits its value. Reset removes only the override.")
 
     def refresh():
         error = None
@@ -178,7 +179,7 @@ def edit_properties(scopes, bulk):
             try:
                 value, origin = field.display()
             except inkex.AbortExtension as exc:
-                value, origin = "", "Ошибка"
+                value, origin = "", _("Error")
                 error = error or str(exc)
             if bulk:
                 current.set_text(value)

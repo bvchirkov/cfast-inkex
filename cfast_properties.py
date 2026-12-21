@@ -4,6 +4,8 @@ import math
 
 import inkex
 
+from cfast_i18n import _
+
 
 LEVEL_STEP = 3.0
 DEFAULTS = {
@@ -26,7 +28,7 @@ ATTRIBUTES = {
     "room": {"room_height": "cfast:height"},
     "door": {"door_height": "cfast:height", "door_bottom": "cfast:bottom"},
 }
-TITLES = {"building": "Здание", "level": "Этаж", "room": "Помещение", "door": "Проём"}
+TITLES = {"building": _("Building"), "level": _("Floor"), "room": _("Room"), "door": _("Opening")}
 
 
 def object_kind(element):
@@ -49,14 +51,14 @@ def rectangle_bounds(rect):
     swapped = abs(transform.a) < 1e-12 and abs(transform.d) < 1e-12
     
     if not (aligned or swapped):
-        raise inkex.AbortExtension(f"Объект {rect.get_id()}: стороны должны быть параллельны осям X и Y.")
+        raise inkex.AbortExtension(_("Object {id}: the sides must be parallel to the X and Y axes.").format(id=rect.get_id()))
 
     x1, y1 = transform.apply_to_point((rect.left, rect.top))
     x2, y2 = transform.apply_to_point((rect.right, rect.bottom))
     
     bounds = inkex.BoundingBox((x1, x2), (y1, y2))
     if not bounds.width or not bounds.height:
-        raise inkex.AbortExtension(f"Объект {rect.get_id()}: нулевой размер после преобразования.")
+        raise inkex.AbortExtension(_("Object {id}: the transformed rectangle has zero width or depth.").format(id=rect.get_id()))
     
     return bounds
 
@@ -102,22 +104,22 @@ class Properties:
         raw = self.values[key]
         if raw is None:
             if key == "elevation":
-                return self.index * LEVEL_STEP, "Плагин"
+                return self.index * LEVEL_STEP, _("Plugin")
             if self.parent is None:
-                return DEFAULTS[key], "Плагин"
+                return DEFAULTS[key], _("Plugin")
             return self.parent.resolve(key)
 
-        error = f"{self.title}, {self.attributes[key]} = «{raw}»"
+        error = _("{object}, {attribute} = “{value}”").format(object=self.title, attribute=self.attributes[key], value=raw)
         try:
             value = float(raw)
         except ValueError as exc:
-            raise inkex.AbortExtension(f"{error}: укажите число в метрах.") from exc
+            raise inkex.AbortExtension(_("{error}: enter a number in metres.").format(error=error)) from exc
         if not math.isfinite(value):
-            raise inkex.AbortExtension(f"{error}: укажите конечное число.")
+            raise inkex.AbortExtension(_("{error}: enter a finite number.").format(error=error))
         if key in ("room_height", "door_height") and value <= 0:
-            raise inkex.AbortExtension(f"{error}: высота должна быть больше нуля.")
+            raise inkex.AbortExtension(_("{error}: height must be greater than zero.").format(error=error))
         if key == "door_bottom" and value < 0:
-            raise inkex.AbortExtension(f"{error}: низ проёма не может быть ниже пола.")
+            raise inkex.AbortExtension(_("{error}: the bottom of the opening cannot be below the floor.").format(error=error))
         return value, self.title
 
     def validate(self):
