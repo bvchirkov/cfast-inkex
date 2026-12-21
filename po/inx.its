@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- Inkscape 1.4.1 extraction rules for the widgets used by cfast-inkex.
+     https://gitlab.com/inkscape/inkscape/-/raw/INKSCAPE_1_4_1/po/its/inx.its -->
+<its:rules xmlns:its="http://www.w3.org/2005/11/its"
+           xmlns:inx="http://www.inkscape.org/namespace/inkscape/extension" version="1.0">
+  <its:translateRule selector="/inx:inkscape-extension" translate="no"/>
+  <its:translateRule selector="//inx:name | //inx:filetypename | //inx:filetypetooltip" translate="yes"/>
+  <its:translateRule selector="//inx:label | //inx:option" translate="yes"/>
+  <its:translateRule selector="//@gui-text | //@gui-description" translate="yes"/>
+  <its:translateRule selector="//*[@translatable='no'] | //*[@translatable='no']/@*" translate="no"/>
+</its:rules>
