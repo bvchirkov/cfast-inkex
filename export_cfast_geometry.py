@@ -22,7 +22,7 @@ Export a cfast geometry file (.in)
 import inkex
 from inkex import ShapeElement, Rectangle, Circle, Ellipse
 
-from cfast_properties import Properties, collect_levels, level_of, object_kind
+from cfast_properties import Properties, collect_levels, level_of, object_kind, rectangle_bounds
 
 LR = '\n'
 
@@ -42,7 +42,7 @@ class CfastPoint:
         return '({},{},{})'.format(round(self.x, 2), round(self.y, 2), round(self.z, 2))
 
 class CfastScale:
-    def __init__(self, k_height:float, k_width:float):
+    def __init__(self, k_width:float, k_height:float):
         self.k_height = k_height
         self.k_width  = k_width
     
@@ -129,11 +129,13 @@ class CfastWallVent():
 class CfastRectangle:
     def __init__(self, rect: Rectangle, level: Properties, scale: CfastScale, kind: str):
         self.level = level
-        self.x0 = scale.convert_width(rect.left)
-        self.y0 = -scale.convert_depth(rect.bottom)
+        bounds = rectangle_bounds(rect)
+        self.x0 = scale.convert_width(bounds.left)
+        self.y0 = -scale.convert_depth(bounds.bottom)
         self.z0, _ = level.resolve("elevation")
-        self.width = scale.convert_width(rect.width)
-        self.depth = scale.convert_depth(rect.height)
+        # Round each wall position once so adjacent rooms keep the same boundary.
+        self.width = round(scale.convert_width(bounds.right) - self.x0, 3)
+        self.depth = round(-scale.convert_depth(bounds.top) - self.y0, 3)
 
         properties = Properties(rect, kind, level)
         if kind == "room":
@@ -186,8 +188,9 @@ class CfastProcessing:
                 continue
             scale = scales[layer]
             if is_marker:
-                spots[elem.get_id()] = {'x':scale.convert_width(elem.center[0]),
-                                        'y':-scale.convert_depth(elem.center[1])}
+                center = elem.composed_transform().apply_to_point(elem.center)
+                spots[elem.get_id()] = {'x': scale.convert_width(center.x),
+                                        'y': -scale.convert_depth(center.y)}
                 continue
 
             rectangle = CfastRectangle(elem, levels[layer], scale, kind)

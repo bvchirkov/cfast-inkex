@@ -30,12 +30,35 @@ TITLES = {"building": "Здание", "level": "Этаж", "room": "Помеще
 
 
 def object_kind(element):
-    if isinstance(element, inkex.Rectangle):
-        label = (element.getparent().label or "").lower()
+    if not isinstance(element, inkex.Rectangle):
+        return None
+    for parent in element.iterancestors():
+        if is_level(parent):
+            break
+        label = (parent.label or "").lower()
         for kind in ("room", "door"):
             if kind in label:
                 return kind
     return None
+
+
+def rectangle_bounds(rect):
+    """Measure an axis-aligned rectangle in document coordinates, before calibration."""
+    transform = rect.composed_transform()
+    aligned = abs(transform.b) < 1e-12 and abs(transform.c) < 1e-12
+    swapped = abs(transform.a) < 1e-12 and abs(transform.d) < 1e-12
+    
+    if not (aligned or swapped):
+        raise inkex.AbortExtension(f"Объект {rect.get_id()}: стороны должны быть параллельны осям X и Y.")
+
+    x1, y1 = transform.apply_to_point((rect.left, rect.top))
+    x2, y2 = transform.apply_to_point((rect.right, rect.bottom))
+    
+    bounds = inkex.BoundingBox((x1, x2), (y1, y2))
+    if not bounds.width or not bounds.height:
+        raise inkex.AbortExtension(f"Объект {rect.get_id()}: нулевой размер после преобразования.")
+    
+    return bounds
 
 
 def is_level(element):

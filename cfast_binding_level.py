@@ -18,6 +18,8 @@
 import inkex
 from inkex import ShapeElement
 
+from cfast_properties import level_of
+
 LINK = 'link'
 UNLINK = 'unlink'
 '''
@@ -40,9 +42,11 @@ class CfastLinkingLevels(inkex.EffectExtension):
         selected_elem_2 = selected_elems[1]
         attr_name = 'cfast:link_id'
 
-        if (isinstance(selected_elem_1, inkex.Circle) or isinstance(selected_elem_2, inkex.Ellipse)) and \
-            (isinstance(selected_elem_2, inkex.Circle) or isinstance(selected_elem_2, inkex.Ellipse)):
-            level_parent = selected_elem_2.getparent().getparent()
+        markers = (inkex.Circle, inkex.Ellipse)
+        if isinstance(selected_elem_1, markers) and isinstance(selected_elem_2, markers):
+            level_parent = level_of(selected_elem_2)
+            if level_parent is None:
+                raise inkex.AbortExtension("Для привязки уровней выберите ориентир на этаже Level.")
             if opt.linking == LINK:
                 level_parent.set(attr_name, '{},{}'.format(selected_elem_1.get_id(), selected_elem_2.get_id()))
             elif opt.linking == UNLINK:
