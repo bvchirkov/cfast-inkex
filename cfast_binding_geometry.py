@@ -17,6 +17,8 @@
 
 import inkex
 
+from cfast_properties import level_of, rectangle_bounds
+
 class CfastBindingGeom(inkex.EffectExtension):
     def add_arguments(self, pars):
         pars.add_argument("--tab")
@@ -26,10 +28,14 @@ class CfastBindingGeom(inkex.EffectExtension):
     def effect(self):
         opt = self.options
 
-        selected_elem = list(self.svg.selection.filter(inkex.Rectangle).values())[0]
-        level_parent = selected_elem.getparent().getparent()
-        level_parent.set("cfast:k_width", opt.width/selected_elem.width)
-        level_parent.set("cfast:k_height", opt.depth/selected_elem.height)
+        selected_elem = self.svg.selection.filter(inkex.Rectangle).first()
+        level_parent = level_of(selected_elem)
+        if level_parent is None:
+            raise inkex.AbortExtension("Для привязки масштаба выберите прямоугольник на этаже Level.")
+        
+        bounds = rectangle_bounds(selected_elem)
+        level_parent.set("cfast:k_width", opt.width / bounds.width)
+        level_parent.set("cfast:k_height", opt.depth / bounds.height)
 
 if __name__ == '__main__':
     CfastBindingGeom().run()
