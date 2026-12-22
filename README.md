@@ -23,7 +23,7 @@ To create your building model, start by creating floors. Each floor consists of 
 
 Each floor must have a name starting with `Level` followed by the floor number. For example, `Level1`, `Level2`, etc.
 
-Each floor can contain any number of layers, but the extension extracts data only from the `rooms*` and `doors*` layers.
+Each floor can contain any number of layers, but the extension extracts data only from the `rooms*`, `doors*` and `targets*` layers.
 
 ### Creating a model
 You can create rooms and doors in any order. However, doors must be created on `doors*` layers and rooms on `rooms*` layers.
@@ -33,6 +33,20 @@ To create rooms and doors, use the Rectangle tool. Its settings don't matter. Yo
 Doors must be placed on room boundaries. See the illustration below for placement rules.
 
 ![](https://raw.githubusercontent.com/bvchirkov/imgs/main/cfast_inkex_doors_position.png)
+
+### Thermal targets
+1. Create a `targets*` layer on the floor. For example, `targets1` on `Level1`. Reserve `Level` for floor names.
+2. Draw a circle or an ellipse with its centre inside the room. The centre defines the position of the target.
+3. Select one or more targets and go to `Extensions -> CFAST -> Device properties...`.
+4. Choose a plate or a cylinder. Set the height above the floor and the normal vector in CFAST coordinates. Click `Apply`.
+
+Clicking `Apply` assigns a unique CFAST ID to each target (`T1`, `T2`, etc.) across all floors. To change an ID, select one target and edit `CFAST ID`. The Inkscape object ID stays the same.
+
+Each target is a single object. Its label in `Layers and Objects` shows the CFAST ID.
+
+After duplicating a target, select the copy and click `Apply` in `Device properties` to assign a new ID. Export stops if IDs conflict.
+
+Thermal targets are exported only to CFAST (`.in`). Editing a target preserves its material data in the SVG. The exporter uses defaults for missing material values.
 
 ### Scale calibration
 To calibrate the scale, select a room whose actual dimensions you know. Go to `Extensions -> CFAST -> Calibrate geometry...` and enter the actual width and depth of the room in metres.

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cfast-inkex\n"
 "Report-Msgid-Bugs-To: https://github.com/bvchirkov/cfast-inkex/issues\n"
-"POT-Creation-Date: 2026-12-21 10:09+0400\n"
+"POT-Creation-Date: 2026-12-22 14:10+0400\n"
 "PO-Revision-Date: 2026-12-21 10:04+0400\n"
 "Last-Translator: cfast-inkex contributors\n"
 "Language-Team: Russian\n"
@@ -70,6 +70,10 @@ msgstr "Отвязать"
 msgid "Select the marker on the reference floor first, then the matching marker on the floor to align. Use circles or ellipses."
 msgstr "Сначала выберите ориентир на базовом этаже, затем соответствующий ориентир на совмещаемом этаже. Используйте окружности или эллипсы."
 
+#: cfast_edit_devices.inx:3
+msgid "Device properties…"
+msgstr "Свойства устройств…"
+
 #: cfast_edit_properties.inx:3
 msgid "Building and object properties…"
 msgstr "Свойства здания и объектов…"
@@ -106,13 +110,32 @@ msgstr "Для привязки масштаба выберите прямоуг
 msgid "Select two floor markers."
 msgstr "Выберите два ориентира для привязки этажей."
 
-#: cfast_binding_level.py:48
+#: cfast_binding_level.py:43
+msgid "Thermal targets cannot be used to align floors."
+msgstr "Тепловые мишени нельзя использовать для совмещения этажей."
+
+#: cfast_binding_level.py:50
 msgid "Select a marker on a Level layer to align the floors."
 msgstr "Для привязки уровней выберите ориентир на этаже Level."
 
-#: cfast_binding_level.py:54
+#: cfast_binding_level.py:56
 msgid "Use circles or ellipses as floor markers."
 msgstr "Для привязки этажей используйте окружности или эллипсы."
+
+#: cfast_edit_devices.py:16
+msgid "Select one or more thermal targets."
+msgstr "Выберите одну или несколько тепловых мишеней."
+
+#: cfast_edit_devices.py:20
+#, python-brace-format
+msgid "Object {id}: select a circle or ellipse on a targets layer."
+msgstr "Объект {id}: выберите круг или эллипс на слое targets."
+
+#: cfast_edit_devices.py:24 cfast_edit_properties.py:51
+#: export_cfast_geometry.py:265 export_cfast_geometry.py:285
+#, python-brace-format
+msgid "Object {id}: no parent Level layer found."
+msgstr "Объект {id}: не найден слой этажа Level."
 
 #: cfast_edit_properties.py:14
 msgid "Room height"
@@ -130,86 +153,146 @@ msgstr "Низ проёма от пола"
 msgid "Floor elevation"
 msgstr "Отметка пола"
 
-#: cfast_edit_properties.py:40
+#: cfast_edit_properties.py:18
+msgid "Target type"
+msgstr "Тип мишени"
+
+#: cfast_edit_properties.py:19
+msgid "Height above floor (m)"
+msgstr "Высота над полом (м)"
+
+#: cfast_edit_properties.py:20
+msgid "Normal X"
+msgstr "Нормаль X"
+
+#: cfast_edit_properties.py:21
+msgid "Normal Y"
+msgstr "Нормаль Y"
+
+#: cfast_edit_properties.py:22
+msgid "Normal Z"
+msgstr "Нормаль Z"
+
+#: cfast_edit_properties.py:45
+msgid "Use Device properties to edit device markers."
+msgstr "Для редактирования маркеров откройте «Свойства устройств»."
+
+#: cfast_edit_properties.py:48
 #, python-brace-format
 msgid "Object {id}: select only rooms and openings."
-msgstr "Объект {id}: выделите только помещения и проёмы."
+msgstr "Объект {id}: выберите только помещения и проёмы."
 
-#: cfast_edit_properties.py:43 export_cfast_geometry.py:188
-#, python-brace-format
-msgid "Object {id}: no parent Level layer found."
-msgstr "Объект {id}: не найден слой этажа Level."
-
-#: cfast_edit_properties.py:66
+#: cfast_edit_properties.py:77
 msgid "Set on objects"
 msgstr "На объектах"
 
-#: cfast_edit_properties.py:68
+#: cfast_edit_properties.py:79
 msgid "Mixed values"
 msgstr "Разные значения"
 
-#: cfast_edit_properties.py:71
+#: cfast_edit_properties.py:83
 msgid "Mixed sources"
 msgstr "Разные источники"
 
-#: cfast_edit_properties.py:107
+#: cfast_edit_properties.py:119
 #, python-brace-format
 msgid "The properties dialog requires GTK 3: {error}"
 msgstr "Для диалога свойств нужен GTK 3: {error}"
 
-#: cfast_edit_properties.py:120
-msgid "Rooms"
-msgstr "Помещения"
+#: cfast_edit_properties.py:132
+msgid "Value"
+msgstr "Значение"
 
-#: cfast_edit_properties.py:120
-msgid "Openings"
-msgstr "Проёмы"
+#: cfast_edit_properties.py:132
+msgid "Effective value"
+msgstr "Итоговое значение"
 
-#: cfast_edit_properties.py:121 cfast_edit_properties.py:123
-msgid "Property"
-msgstr "Свойство"
+#: cfast_edit_properties.py:132
+msgid "Set value"
+msgstr "Задать значение"
 
-#: cfast_edit_properties.py:121
-msgid "Effective value (m)"
-msgstr "Итог, м"
-
-#: cfast_edit_properties.py:121 cfast_edit_properties.py:123
-msgid "Source"
-msgstr "Источник"
-
-#: cfast_edit_properties.py:121
-msgid "Set value (m)"
-msgstr "Задать, м"
-
-#: cfast_edit_properties.py:123
+#: cfast_edit_properties.py:134
 msgid "Value (m)"
 msgstr "Значение, м"
 
-#: cfast_edit_properties.py:141
+#: cfast_edit_properties.py:134
+msgid "Effective value (m)"
+msgstr "Итог, м"
+
+#: cfast_edit_properties.py:134
+msgid "Set value (m)"
+msgstr "Задать, м"
+
+#: cfast_edit_properties.py:137
+msgid "Rooms"
+msgstr "Помещения"
+
+#: cfast_edit_properties.py:137
+msgid "Openings"
+msgstr "Проёмы"
+
+#: cfast_edit_properties.py:137
+msgid "Thermal targets"
+msgstr "Тепловые мишени"
+
+#: cfast_edit_properties.py:138 cfast_edit_properties.py:140
+msgid "Property"
+msgstr "Свойство"
+
+#: cfast_edit_properties.py:138 cfast_edit_properties.py:140
+msgid "Source"
+msgstr "Источник"
+
+#: cfast_edit_properties.py:159
+msgid "Keep current"
+msgstr "Оставить как есть"
+
+#: cfast_edit_properties.py:168
 msgid "Reset"
 msgstr "Сбросить"
 
-#: cfast_edit_properties.py:158
+#: cfast_edit_properties.py:185
+msgid "Device properties"
+msgstr "Свойства устройств"
+
+#: cfast_edit_properties.py:185
 msgid "CFAST properties"
 msgstr "Свойства CFAST"
 
-#: cfast_edit_properties.py:159
+#: cfast_edit_properties.py:187
 msgid "Cancel"
 msgstr "Отмена"
 
-#: cfast_edit_properties.py:160
+#: cfast_edit_properties.py:188
 msgid "Apply"
 msgstr "Применить"
 
-#: cfast_edit_properties.py:171
+#: cfast_edit_properties.py:198
+msgid "CFAST ID"
+msgstr "ID CFAST"
+
+#: cfast_edit_properties.py:202
+#, python-brace-format
+msgid "SVG ID: {id}"
+msgstr "ID SVG: {id}"
+
+#: cfast_edit_properties.py:211
+msgid "Each device keeps its own CFAST ID. Leave a field blank to keep its value."
+msgstr "У каждого устройства свой ID CFAST. Оставьте поле пустым, чтобы сохранить значение."
+
+#: cfast_edit_properties.py:213
+msgid "Normals use CFAST axes. The CFAST ID appears in Layers and Objects."
+msgstr "Нормаль задаётся в осях CFAST. ID CFAST виден на панели «Слои и объекты»."
+
+#: cfast_edit_properties.py:215
 msgid "Leave the field blank to keep the original values. Reset restores inheritance for each object."
 msgstr "Пустое поле оставляет исходные значения. «Сбросить» возвращает наследование для каждого объекта."
 
-#: cfast_edit_properties.py:173
+#: cfast_edit_properties.py:217
 msgid "A blank field inherits its value. Reset removes only the override."
 msgstr "Пустое поле наследует значение. «Сбросить» удаляет только своё значение."
 
-#: cfast_edit_properties.py:182
+#: cfast_edit_properties.py:229
 msgid "Error"
 msgstr "Ошибка"
 
@@ -229,107 +312,199 @@ msgstr "Помещение"
 msgid "Opening"
 msgstr "Проём"
 
-#: cfast_properties.py:54
+#: cfast_properties.py:59
 #, python-brace-format
 msgid "Object {id}: the sides must be parallel to the X and Y axes."
 msgstr "Объект {id}: стороны должны быть параллельны осям X и Y."
 
-#: cfast_properties.py:61
+#: cfast_properties.py:66
 #, python-brace-format
 msgid "Object {id}: the transformed rectangle has zero width or depth."
 msgstr "Объект {id}: нулевой размер после преобразования."
 
-#: cfast_properties.py:107 cfast_properties.py:109
+#: cfast_properties.py:112 cfast_properties.py:114 cfast_targets.py:143
 msgid "Plugin"
 msgstr "Плагин"
 
-#: cfast_properties.py:112
+#: cfast_properties.py:117 cfast_targets.py:155
 #, python-brace-format
 msgid "{object}, {attribute} = “{value}”"
 msgstr "{object}, {attribute} = «{value}»"
 
-#: cfast_properties.py:116
+#: cfast_properties.py:121
 #, python-brace-format
 msgid "{error}: enter a number in metres."
 msgstr "{error}: укажите число в метрах."
 
-#: cfast_properties.py:118
+#: cfast_properties.py:123 cfast_targets.py:172 cfast_targets.py:175
 #, python-brace-format
 msgid "{error}: enter a finite number."
 msgstr "{error}: укажите конечное число."
 
-#: cfast_properties.py:120
+#: cfast_properties.py:125
 #, python-brace-format
 msgid "{error}: height must be greater than zero."
 msgstr "{error}: высота должна быть больше нуля."
 
-#: cfast_properties.py:122
+#: cfast_properties.py:127
 #, python-brace-format
 msgid "{error}: the bottom of the opening cannot be below the floor."
 msgstr "{error}: низ проёма не может быть ниже пола."
 
-#: export_cfast_geometry.py:239
+#: cfast_targets.py:78
+#, python-brace-format
+msgid "Object {id} has thermal target data. Restore a circle or ellipse on a targets* layer, then apply Device properties."
+msgstr "Объект {id} содержит данные тепловой мишени. Восстановите круг или эллипс на слое targets*, откройте «Свойства устройств» и нажмите «Применить»."
+
+#: cfast_targets.py:83
+#, python-brace-format
+msgid "Target {id} has an empty CFAST ID. Select {id} and apply Device properties."
+msgstr "У мишени {id} пустой ID CFAST. Выберите {id}, откройте «Свойства устройств» и нажмите «Применить»."
+
+#: cfast_targets.py:87
+#, python-brace-format
+msgid "CFAST ID {name} is shared by {other} and {id}. Select {id} and apply Device properties."
+msgstr "Объекты {other} и {id} имеют одинаковый ID CFAST «{name}». Выберите {id}, откройте «Свойства устройств» и нажмите «Применить»."
+
+#: cfast_targets.py:114
+msgid "Plate"
+msgstr "Пластина"
+
+#: cfast_targets.py:114
+msgid "Cylinder"
+msgstr "Цилиндр"
+
+#: cfast_targets.py:139
+msgid "Thermal target"
+msgstr "Тепловая мишень"
+
+#: cfast_targets.py:159
+#, python-brace-format
+msgid "{error}: unsupported option."
+msgstr "{error}: недопустимый вариант."
+
+#: cfast_targets.py:185
+#, python-brace-format
+msgid "{error}: height must be zero or greater."
+msgstr "{error}: высота должна быть не меньше нуля."
+
+#: cfast_targets.py:190
+#, python-brace-format
+msgid "{error}: emissivity must be greater than 0 and at most 1."
+msgstr "{error}: степень черноты должна быть больше 0 и не больше 1."
+
+#: cfast_targets.py:195
+#, python-brace-format
+msgid "{error}: the material property must be positive."
+msgstr "{error}: значение свойства материала должно быть положительным."
+
+#: cfast_targets.py:204
+#, python-brace-format
+msgid "{target}: enter a non-zero normal vector."
+msgstr "{target}: задайте ненулевой вектор нормали."
+
+#: cfast_targets.py:213
+#, python-brace-format
+msgid "Object {id}: in Device properties, enter a CFAST ID of 1 to 50 UTF-8 bytes without commas, apostrophes, double quotes or surrounding spaces."
+msgstr "Объект {id}: в окне «Свойства устройств» задайте ID CFAST длиной от 1 до 50 байт в UTF-8 без запятых, апострофов, двойных кавычек и пробелов по краям."
+
+#: cfast_targets.py:218
+#, python-brace-format
+msgid "CFAST ID {name} is already used by {id}."
+msgstr "ID CFAST «{name}» уже используется объектом {id}."
+
+#: cfast_targets.py:255
+#, python-brace-format
+msgid "{target}: the centre is outside all rooms on this floor."
+msgstr "{target}: центр вне помещений этого этажа."
+
+#: cfast_targets.py:259
+#, python-brace-format
+msgid "{target}: the centre belongs to multiple rooms: {rooms}."
+msgstr "{target}: центр принадлежит нескольким помещениям: {rooms}."
+
+#: cfast_targets.py:274
+#, python-brace-format
+msgid "{target}: height exceeds the ceiling of room {room} ({height} m)."
+msgstr "{target}: высота превышает высоту помещения {room} ({height} м)."
+
+#: export_cfast_geometry.py:242
+#, python-brace-format
+msgid "Floor {id}: calibrate the scale before export."
+msgstr "Этаж {id}: перед экспортом откалибруйте масштаб."
+
+#: export_cfast_geometry.py:300
+#, python-brace-format
+msgid "Object {id}: missing or invalid floor marker."
+msgstr "Объект {id}: отсутствует или неверно задана метка совмещения этажей."
+
+#: export_cfast_geometry.py:346
 #, python-brace-format
 msgid "Opening {opening}: zero width or depth."
 msgstr "Проём {opening}: нулевой размер проёма."
 
-#: export_cfast_geometry.py:251
+#: export_cfast_geometry.py:358
 #, python-brace-format
 msgid "Opening {opening}: outside all rooms and does not cross a wall."
 msgstr "Проём {opening}: находится вне помещений и не пересекает стену."
 
-#: export_cfast_geometry.py:253
+#: export_cfast_geometry.py:360
 #, python-brace-format
 msgid "Opening {opening}: intersects {count} rooms ({rooms})."
 msgstr "Проём {opening}: неоднозначное пересечение с помещениями ({count}): {rooms}."
 
-#: export_cfast_geometry.py:271
+#: export_cfast_geometry.py:378
 #, python-brace-format
 msgid "Opening {opening}: entirely inside room {room} and does not cross a wall."
 msgstr "Проём {opening}: целиком внутри помещения {room}, не пересекает стену."
 
-#: export_cfast_geometry.py:272
+#: export_cfast_geometry.py:379
 #, python-brace-format
 msgid "Opening {opening}: must cross exactly one wall of room {room}."
 msgstr "Проём {opening}: должен пересекать ровно одну стену помещения {room}."
 
-#: export_cfast_geometry.py:279
+#: export_cfast_geometry.py:386
 #, python-brace-format
 msgid "Opening {opening}: rooms must be on opposite sides of the opening."
 msgstr "Проём {opening}: помещения должны находиться по разные стороны проёма."
 
-#: export_cfast_geometry.py:283
+#: export_cfast_geometry.py:390
 #, python-brace-format
 msgid "Opening {opening}: rooms overlap at the opening."
 msgstr "Проём {opening}: помещения перекрываются в области проёма."
 
-#: export_cfast_geometry.py:287
+#: export_cfast_geometry.py:394
 #, python-brace-format
 msgid "Opening {opening}: cfast:bottom + cfast:height exceeds the height of room {room} ({height} m)."
 msgstr "Проём {opening}: cfast:bottom + cfast:height превышает высоту помещения {room} ({height} м)."
 
-#: export_cfast_geometry.py:309 export_smv_geometry.py:96
+#: export_cfast_geometry.py:420 export_smv_geometry.py:96
 msgid "Export completed successfully."
 msgstr "Экспорт данных успешно произведён."
 
-#: export_cfast_geometry.py:311 export_smv_geometry.py:98
+#: export_cfast_geometry.py:422 export_smv_geometry.py:98
 #, python-brace-format
 msgid "Rooms: {count}"
 msgstr "Количество помещений: {count}"
 
-#: export_cfast_geometry.py:312 export_smv_geometry.py:99
+#: export_cfast_geometry.py:423 export_smv_geometry.py:99
 #, python-brace-format
 msgid "Openings: {count}"
 msgstr "Количество проёмов: {count}"
 
-#: export_cfast_geometry.py:315
+#: export_cfast_geometry.py:425
+#, python-brace-format
+msgid "Thermal targets: {count}"
+msgstr "Количество тепловых мишеней: {count}"
+
+#: export_cfast_geometry.py:428
 msgid "Warning: the building has more than 100 rooms."
 msgstr "Внимание! В здании более 100 помещений."
 
-#: export_cfast_geometry.py:316
+#: export_cfast_geometry.py:429
 msgid "CFAST does not support this many rooms."
 msgstr "CFAST не поддерживает такое количество помещений."
 
-#: export_cfast_geometry.py:317
+#: export_cfast_geometry.py:430
 msgid "Save the geometry as a .smv file to view it in Smokeview."
 msgstr "Для просмотра в Smokeview сохраните геометрию в формате .smv."
