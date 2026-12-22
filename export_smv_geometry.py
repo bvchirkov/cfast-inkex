@@ -88,7 +88,7 @@ class SmvFile():
 
 class ExportSmvGeometry(GeometryOutput):
     def save(self, stream):
-        comps, w_vents = self.geometry
+        comps, w_vents, _devices = self.geometry
 
         smv_content = SmvFile(comps, w_vents, self).to_string()
         stream.write("{}\n".format(smv_content).encode('utf-8'))
