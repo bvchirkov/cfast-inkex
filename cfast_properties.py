@@ -1,4 +1,4 @@
-"""CFAST dimensions in metres, shared by the property editor and both exporters."""
+"""CFAST properties shared by the property editor and the exporters."""
 
 import math
 
@@ -32,12 +32,17 @@ TITLES = {"building": _("Building"), "level": _("Floor"), "room": _("Room"), "do
 
 
 def object_kind(element):
-    if not isinstance(element, inkex.Rectangle):
+    marker = isinstance(element, (inkex.Circle, inkex.Ellipse))
+    if not marker and not isinstance(element, inkex.Rectangle):
         return None
     for parent in element.iterancestors():
         if is_level(parent):
             break
         label = (parent.label or "").lower()
+        if marker:
+            if isinstance(parent, inkex.Layer) and label.startswith("targets"):
+                return "target"
+            continue
         for kind in ("room", "door"):
             if kind in label:
                 return kind
@@ -100,7 +105,7 @@ class Properties:
         self.values = {key: element.get(attr) for key, attr in self.attributes.items()}
 
     def resolve(self, key):
-        """Return the effective value in metres and the name of its source."""
+        """Return the effective value and the name of its source."""
         raw = self.values[key]
         if raw is None:
             if key == "elevation":
