@@ -19,11 +19,14 @@
 Export a cfast geometry file (.in)
 """
 
+import math
+
 import inkex
 from inkex import ShapeElement, Rectangle, Circle, Ellipse
 
 from cfast_i18n import _
 from cfast_properties import Properties, collect_levels, level_of, object_kind, rectangle_bounds
+from cfast_targets import TargetIndex, ThermalTarget
 
 LR = '\n'
 
@@ -65,9 +68,10 @@ class CfastFile:
     
     # comparaments - array of class CfastComparament
     # wallvents - array of class CfastWallvents
-    def __init__(self, comparaments:list, wallvents:list):
+    def __init__(self, comparaments:list, wallvents:list, devices:list):
         self.comparaments = comparaments
         self.wallvents = wallvents
+        self.devices = devices
     
     def to_string(self) -> str:
         content = self.HEAD + LR
@@ -77,6 +81,22 @@ class CfastFile:
         content += self.INIT + LR
         content += self.MISC + LR
 
+        materials = {}
+        if self.devices:
+            used_ids = {item.id for item in self.comparaments + self.wallvents + self.devices}
+            content += LR + "!! Target materials" + LR
+            index = 1
+            for target in self.devices:
+                if target.material in materials:
+                    continue
+                # CFAST uses only the first 16 characters for target material lookup.
+                while f"TM{index}" in used_ids:
+                    index += 1
+                material_id = f"TM{index}"
+                materials[target.material] = material_id
+                content += target.material_record(material_id) + LR
+                index += 1
+
         content += LR + "!! Compartments" + LR
         for comp in self.comparaments:
             content += str(comp) + LR
@@ -84,6 +104,11 @@ class CfastFile:
         content += LR + "!! Wall vents" + LR
         for wallvent in self.wallvents:
             content += str(wallvent) + LR
+
+        if self.devices:
+            content += LR + "!! Thermal targets" + LR
+            for target in self.devices:
+                content += target.device_record(materials[target.material]) + LR
 
         content += LR + self.TAIL
         return content
@@ -127,6 +152,39 @@ class CfastWallVent():
                '      BOTTOM = {bottom} HEIGHT = {height} WIDTH = {width}\n'.format(bottom=self.bottom, height=self.height, width=self.width) + \
                '      FACE = \'{face}\' OFFSET = {offset} /'.format(face=self.face, offset=self.offset)
 
+class CfastTarget:
+    """CFAST device and material records for a validated thermal target."""
+
+    def __init__(self, target_id, comp_id, location, properties):
+        self.id = target_id
+        self.comp_id = comp_id
+        self.location = location
+
+        self.normal = properties["normal"]
+        self.type = properties["target_type"]
+
+        self.material = (
+            properties["thickness"],
+            properties["conductivity"],
+            properties["density"],
+            properties["specific_heat"],
+            properties["emissivity"],
+        )
+
+    def material_record(self, material_id):
+        thickness, conductivity, density, heat, emissivity = self.material
+        return (f"&MATL ID = '{material_id}' MATERIAL = '{material_id}'\n"
+                f"      THICKNESS = {thickness} CONDUCTIVITY = {conductivity} DENSITY = {density}\n"
+                f"      SPECIFIC_HEAT = {heat} EMISSIVITY = {emissivity} /")
+
+    def device_record(self, material_id):
+        location = ", ".join(map(str, self.location))
+        normal = ", ".join(map(str, self.normal))
+        return (f"&DEVC ID = '{self.id}' TYPE = '{self.type}' COMP_ID = '{self.comp_id}'\n"
+                f"      LOCATION = {location} NORMAL = {normal}\n"
+                f"      MATL_ID = '{material_id}' TEMPERATURE_DEPTH = 0.5 DEPTH_UNITS = 'FRACTION' /")
+
+
 class CfastRectangle:
     def __init__(self, rect: Rectangle, level: Properties, scale: CfastScale, kind: str):
         self.level = level
@@ -165,7 +223,7 @@ def object_order(identifier):
 
 class CfastProcessing:
 
-    def mapping(self, svg):
+    def mapping(self, svg, *, include_targets=True):
         comps_raw = {}
         wallvents_raw = {}
         spots = {}
@@ -175,10 +233,29 @@ class CfastProcessing:
         scales = {}
         for layer, level in levels.items():
             level.validate()
-            scales[layer] = CfastScale(float(layer.get('cfast:k_width')), float(layer.get('cfast:k_height')))
+            try:
+                width = float(layer.get('cfast:k_width'))
+                depth = float(layer.get('cfast:k_height'))
+            except (TypeError, ValueError):
+                width = depth = 0
+            if not all(math.isfinite(value) and value > 0 for value in (width, depth)):
+                raise inkex.AbortExtension(_("Floor {id}: calibrate the scale before export.").format(id=layer.get_id()))
+            scales[layer] = CfastScale(width, depth)
 
-        for elem in svg.selection.filter(ShapeElement).values():
+        index = TargetIndex(svg) if include_targets else None
+        markers = index.markers if index else ()
+        if markers:
+            # Check every target against all rooms, even with an active selection.
+            index.validate_export()
+            elements = svg.iter()
+        else:
+            elements = svg.selection.filter(ShapeElement).values()
+
+        for elem in elements:
             kind = object_kind(elem)
+            if kind == "target":
+                continue
+
             is_marker = isinstance(elem, (Circle, Ellipse))
             if not kind and not is_marker:
                 continue
@@ -200,12 +277,27 @@ class CfastProcessing:
             elif kind == "door":
                 wallvents_raw[elem.get_id()] = rectangle
 
+        # A target's room-relative location is invariant under floor and origin shifts.
+        devices = []
+        for marker in markers:
+            layer = level_of(marker)
+            if layer is None:
+                raise inkex.AbortExtension(_("Object {id}: no parent Level layer found.").format(id=marker.get_id()))
+
+            target = ThermalTarget(marker, index)
+            properties = target.export_properties()
+            comp_id, location = target.locate(levels[layer], scales[layer], comps_raw, properties["height"])
+            devices.append(CfastTarget(target.id, comp_id, location, properties))
+
         rectangles = list(comps_raw.values()) + list(wallvents_raw.values())
         for layer, level in levels.items():
             link = layer.get('cfast:link_id')
             if link is None:
                 continue
             bottom_spot_id, top_spot_id = link.split(',')
+            for marker_id in (bottom_spot_id, top_spot_id):
+                if marker_id not in spots:
+                    raise inkex.AbortExtension(_("Object {id}: missing or invalid floor marker.").format(id=marker_id))
             bottom_spot = spots[bottom_spot_id]
             top_spot = spots[top_spot_id]
             d_x:float = bottom_spot['x'] - top_spot['x']
@@ -236,8 +328,13 @@ class CfastProcessing:
             self.process_wallvent(vid, wallvents_raw[vid], rooms)
             for vid in sorted(wallvents_raw, key=object_order)
         ]
-        
-        return comps, vents
+
+        # Keep device and material records in compartment order, then SVG order.
+        if devices:
+            room_order = {room.id: index for index, room in enumerate(comps)}
+            devices.sort(key=lambda device: room_order[device.comp_id])
+
+        return comps, vents, devices
 
     @staticmethod
     def process_wallvent(vid, vent, rooms):
@@ -304,22 +401,28 @@ class CfastProcessing:
 
 class GeometryOutput(inkex.OutputExtension):
     select_all = (ShapeElement,)
+    include_targets = False
 
     def effect(self):
         # inkex opens the output file after effect() and before save().
-        self.geometry = CfastProcessing().mapping(self.svg)
+        self.geometry = CfastProcessing().mapping(self.svg, include_targets=self.include_targets)
 
 
 class ExportCfastGeometry(GeometryOutput):
+    include_targets = True
+
     def save(self, stream):
-        comps, w_vents = self.geometry
-        cfast_content = CfastFile(comps, w_vents).to_string()
+        comps, w_vents, devices = self.geometry
+        model = CfastFile(comps, w_vents, devices)
+        cfast_content = model.to_string()
         stream.write("{}\n".format(cfast_content).encode('utf-8'))
 
         self.msg(_("Export completed successfully."))
         self.msg('=================================')
         self.msg(_("Rooms: {count}").format(count=len(comps)))
         self.msg(_("Openings: {count}").format(count=len(w_vents)))
+        if devices:
+            self.msg(_("Thermal targets: {count}").format(count=len(devices)))
         if len(w_vents) > 100:
             self.msg('---------------------------------')
             self.msg(_("Warning: the building has more than 100 rooms."))
