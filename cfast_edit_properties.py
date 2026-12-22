@@ -15,6 +15,11 @@ LABELS = {
     "door_height": _("Opening height"),
     "door_bottom": _("Opening bottom above floor"),
     "elevation": _("Floor elevation"),
+    "target_type": _("Target type"),
+    "height": _("Height above floor (m)"),
+    "normal_x": _("Normal X"),
+    "normal_y": _("Normal Y"),
+    "normal_z": _("Normal Z"),
 }
 
 
@@ -36,6 +41,9 @@ def editor_scopes(svg):
     levels = collect_levels(building)
     for target in selected:
         kind = object_kind(target)
+        if kind == "target":
+            raise inkex.AbortExtension(_("Use Device properties to edit device markers."))
+
         if bulk and not kind:
             raise inkex.AbortExtension(_("Object {id}: select only rooms and openings.").format(id=target.get_id()))
         level = levels.get(level_of(target))
@@ -54,6 +62,9 @@ class PropertyField:
     def __init__(self, targets, key):
         self.targets = targets
         self.key = key
+        scope = targets[0]
+        self.choices = scope.CHOICES.get(key) if scope.kind == "target" else None
+        self.default = scope.DEFAULTS[key] if self.choices else None
         self.original = [target.values[key] for target in targets]
 
     def display(self):
@@ -67,7 +78,8 @@ class PropertyField:
             sources.add(source)
         value_text = _("Mixed values")
         if len(values) == 1:
-            value_text = str(values.pop())
+            value = values.pop()
+            value_text = self.choices[value] if self.choices else str(value)
         source_text = _("Mixed sources")
         if len(sources) == 1:
             source_text = sources.pop()
@@ -116,11 +128,16 @@ def build_pages(Gtk, tabs, scopes, bulk):
     for scope in scopes:
         pages.setdefault(scope.kind, []).append(scope)
 
-    if bulk:
-        titles = {"room": _("Rooms"), "door": _("Openings")}
-        headers = (_("Property"), _("Effective value (m)"), _("Source"), _("Set value (m)"))
+    if scopes[0].kind == "target":
+        value, effective, new_value = _("Value"), _("Effective value"), _("Set value")
     else:
-        headers = (_("Property"), _("Value (m)"), _("Source"))
+        value, effective, new_value = _("Value (m)"), _("Effective value (m)"), _("Set value (m)")
+
+    if bulk:
+        titles = {"room": _("Rooms"), "door": _("Openings"), "target": _("Thermal targets")}
+        headers = (_("Property"), effective, _("Source"), new_value)
+    else:
+        headers = (_("Property"), value, _("Source"))
 
     rows = []
     for kind, targets in pages.items():
@@ -128,7 +145,7 @@ def build_pages(Gtk, tabs, scopes, bulk):
         title = scope.title
         if bulk:
             title = f"{titles[kind]} ({len(targets)})"
-        grid = Gtk.Grid(row_spacing=10, column_spacing=14, border_width=14)
+        grid = Gtk.Grid(row_spacing=5 if kind == "target" else 10, column_spacing=14, border_width=14)
         tabs.append_page(grid, Gtk.Label(label=title))
         for col, header in enumerate(headers):
             grid.attach(Gtk.Label(label=header, xalign=0), col, 0, 1, 1)
@@ -136,7 +153,17 @@ def build_pages(Gtk, tabs, scopes, bulk):
         for row, (key, raw) in enumerate(scope.values.items(), start=1):
             field = PropertyField(targets, key)
             label = Gtk.Label(label=LABELS[key], xalign=0)
-            entry = Gtk.Entry(width_chars=10, activates_default=True)
+            if field.choices:
+                entry = Gtk.ComboBoxText()
+                if bulk:
+                    entry.append("", _("Keep current"))
+                for option, text in field.choices.items():
+                    entry.append(option, text)
+                entry.set_active_id("" if bulk else raw or field.default)
+            else:
+                entry = Gtk.Entry(width_chars=10, activates_default=True)
+                if not bulk:
+                    entry.set_text(raw or "")
             source = Gtk.Label(xalign=0)
             reset = Gtk.Button(label=_("Reset"))
             if bulk:
@@ -144,7 +171,6 @@ def build_pages(Gtk, tabs, scopes, bulk):
                 widgets = (label, current, source, entry, reset)
             else:
                 current = None
-                entry.set_text(raw or "")
                 widgets = (label, entry, source, reset)
 
             for col, widget in enumerate(widgets):
@@ -155,25 +181,46 @@ def build_pages(Gtk, tabs, scopes, bulk):
 
 def edit_properties(scopes, bulk):
     Gtk = load_gtk()
-    dialog = Gtk.Dialog(title=_("CFAST properties"), modal=True, resizable=False)
+    devices = scopes[0].kind == "target"
+    title = _("Device properties") if devices else _("CFAST properties")
+    dialog = Gtk.Dialog(title=title, modal=True, resizable=False)
     dialog.add_button(_("Cancel"), Gtk.ResponseType.CANCEL)
     apply_button = dialog.add_button(_("Apply"), Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.OK)
     content = dialog.get_content_area()
     content.set_border_width(12)
     content.set_spacing(10)
+
+    id_entry = None
+    if devices and not bulk:
+        device = scopes[0]
+        id_row = Gtk.Box(spacing=10)
+        id_row.add(Gtk.Label(label=_("CFAST ID")))
+        id_entry = Gtk.Entry(activates_default=True)
+        id_entry.set_text(device.id)
+        id_row.pack_start(id_entry, True, True, 0)
+        id_row.add(Gtk.Label(label=_("SVG ID: {id}").format(id=device.svg_id)))
+        content.add(id_row)
+
     tabs = Gtk.Notebook()
     content.add(tabs)
     status = Gtk.Label(xalign=0, wrap=True, max_width_chars=65)
     content.add(status)
     rows = build_pages(Gtk, tabs, scopes, bulk)
-    if bulk:
+    if devices and bulk:
+        hint = _("Each device keeps its own CFAST ID. Leave a field blank to keep its value.")
+    elif devices:
+        hint = _("Normals use CFAST axes. The CFAST ID appears in Layers and Objects.")
+    elif bulk:
         hint = _("Leave the field blank to keep the original values. Reset restores inheritance for each object.")
     else:
         hint = _("A blank field inherits its value. Reset removes only the override.")
 
     def refresh():
         error = None
+        if id_entry is not None:
+            device.id = id_entry.get_text()
+
         for field, entry, current, source, reset in rows:
             reset.set_sensitive(field.can_reset())
             try:
@@ -183,20 +230,36 @@ def edit_properties(scopes, bulk):
                 error = error or str(exc)
             if bulk:
                 current.set_text(value)
-            else:
+            elif not field.choices:
                 entry.set_placeholder_text(value)
             source.set_text(origin)
+
+        if devices and not error:
+            try:
+                for scope in scopes:
+                    scope.validate_id()
+                    scope.normal()
+            except inkex.AbortExtension as exc:
+                error = str(exc)
+
         status.set_text(error or hint)
         apply_button.set_sensitive(error is None)
 
     def changed(entry, field):
-        field.change(entry.get_text(), bulk)
+        text = entry.get_active_id() if field.choices else entry.get_text()
+        field.change(text or "", bulk)
         refresh()
 
     def clear(button, entry, field):
-        entry.set_text("")
+        if field.choices:
+            entry.set_active_id("" if bulk else field.default)
+        else:
+            entry.set_text("")
         field.reset()
         refresh()
+
+    if id_entry is not None:
+        id_entry.connect("changed", lambda entry: refresh())
 
     for field, entry, current, source, reset in rows:
         entry.connect("changed", changed, field)
@@ -217,7 +280,7 @@ class EditCfastProperties(inkex.EffectExtension):
         if not edit_properties(scopes, bulk):
             return
 
-        # Validate every target before changing the first SVG attribute.
+        # Validate the whole selection before changing any SVG attributes.
         for scope in scopes:
             scope.validate()
         etree.register_namespace("cfast", "cfast")

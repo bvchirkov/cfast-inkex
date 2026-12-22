@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<inkscape-extension translationdomain="cfast-inkex" xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+  <name>Device properties…</name>
+  <id>ru.rintd.cfast_devices</id>
+  <effect implements-custom-gui="true" show-stderr="true">
+    <object-type>all</object-type>
+    <effects-menu>
+      <submenu name="CFAST"/>
+    </effects-menu>
+  </effect>
+  <script>
+    <command location="inx" interpreter="python">cfast_edit_devices.py</command>
+  </script>
+</inkscape-extension>

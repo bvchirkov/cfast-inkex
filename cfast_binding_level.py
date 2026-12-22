@@ -19,7 +19,7 @@ import inkex
 from inkex import ShapeElement
 
 from cfast_i18n import _
-from cfast_properties import level_of
+from cfast_properties import level_of, object_kind
 
 LINK = 'link'
 UNLINK = 'unlink'
@@ -39,6 +39,8 @@ class CfastLinkingLevels(inkex.EffectExtension):
             raise inkex.AbortExtension(_("Select two floor markers."))
         selected_elem_1 = selected_elems[0]
         selected_elem_2 = selected_elems[1]
+        if any(object_kind(elem) == "target" for elem in selected_elems):
+            raise inkex.AbortExtension(_("Thermal targets cannot be used to align floors."))
         attr_name = 'cfast:link_id'
 
         markers = (inkex.Circle, inkex.Ellipse)
