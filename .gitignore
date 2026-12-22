@@ -1,3 +1,4 @@
+.DS*
 __pycache__/
 /build/
 /locale/*/LC_MESSAGES/*.mo
